@@ -284,6 +284,7 @@ export function useCareMutation(api: ApiClient, refresh: () => void) {
       method?: string
       idempotent?: boolean
       onSuccess?: () => void
+      onFieldError?: (fields: string[]) => boolean
       success?: string
     } = {},
   ) {
@@ -341,7 +342,8 @@ export function useCareMutation(api: ApiClient, refresh: () => void) {
           'subscription',
         ].includes(field),
       )
-      setError(`${apiErrorMessage(failure)}${hints.length ? ` Check: ${hints.join(', ')}.` : ''}`)
+      if (!options.onFieldError?.(fields))
+        setError(`${apiErrorMessage(failure)}${hints.length ? ` Check: ${hints.join(', ')}.` : ''}`)
       if (failure instanceof ApiError && failure.retryAfter)
         setRetryAt(Date.now() + failure.retryAfter * 1000)
       if (failure instanceof ApiError && [403, 404].includes(failure.status)) refresh()
@@ -454,15 +456,18 @@ export function careDate(
 }
 export function careMeetingUrl(session: CareSession): string | null {
   if (session.status !== 'confirmed') return null
-  const url = safeExternalUrl(session.link)
+  return careMeetingLink(session.link, session.medium)
+}
+export function careMeetingLink(value: string | null, medium: string): string | null {
+  const url = safeExternalUrl(value)
   if (!url) return null
   const hostname = new URL(url).hostname.toLowerCase()
   const domains =
-    session.medium === 'zoom'
+    medium === 'zoom'
       ? ['zoom.us']
-      : session.medium === 'meet'
+      : medium === 'meet'
         ? ['meet.google.com']
-        : session.medium === 'whatsapp'
+        : medium === 'whatsapp'
           ? ['wa.me', 'chat.whatsapp.com', 'whatsapp.com']
           : []
   return domains.some((domain) => hostname === domain || hostname.endsWith(`.${domain}`))

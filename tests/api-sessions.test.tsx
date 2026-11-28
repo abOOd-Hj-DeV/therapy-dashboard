@@ -618,6 +618,25 @@ describe('live therapist sessions and clinical records', () => {
     expectNoPatientActions(state.calls)
   })
 
+  it('explains unsafe meeting hosts and server field rejection next to the link', async () => {
+    const state = await harness({
+      override: (call) => call.path.endsWith('/link')
+        ? json({ errors: { link: ['private field details'] } }, 422)
+        : undefined,
+    })
+    render(<SessionDetails api={state.api} navigate={vi.fn()} />)
+    const input = await screen.findByRole('textbox', { name: 'Meeting URL' })
+    const save = screen.getByRole('button', { name: 'Save meeting link' })
+    fireEvent.change(input, { target: { value: 'https://meet.google.com.example.test/meeting' } })
+    expect(save).toBeDisabled()
+    expect(input).toHaveAccessibleDescription('استخدم رابط Google Meet لهذه الجلسة.')
+    expect(state.writes()).toHaveLength(0)
+    fireEvent.change(input, { target: { value: 'https://meet.google.com/valid' } })
+    await userEvent.click(save)
+    await waitFor(() => expect(input).toHaveAccessibleDescription('رفض الخادم رابط الاجتماع. تحقق من صيغته ونطاقه.'))
+    expect(screen.queryByText(/private field details|حُفظ رابط الاجتماع على الخادم/)).not.toBeInTheDocument()
+  })
+
   it('saves a real permitted meeting link and immediately cancels only after confirmation', async () => {
     const state = await harness()
     render(<SessionDetails api={state.api} navigate={vi.fn()} />)
