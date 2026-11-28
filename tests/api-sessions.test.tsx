@@ -465,6 +465,38 @@ describe('live therapist sessions and clinical records', () => {
     expectNoPatientActions(state.calls)
   })
 
+  it('refreshes the clean report and completion clock but preserves a dirty draft', async () => {
+    vi.useFakeTimers()
+    try {
+      const startsAt = new Date(Date.now() + 5_000).toISOString()
+      let saved = 'Initial saved report'
+      const state = await harness({
+        override: (call) => call.path === `/sessions/${sessionId}`
+          ? json({ session: { ...canonical, starts_at: startsAt,
+              attendance_confirmed_at: startsAt, summary: saved }, status_log: [] })
+          : undefined,
+      })
+      render(<SessionDetails api={state.api} navigate={vi.fn()} />)
+      await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+      const report = screen.getByLabelText('Patient-visible session report')
+      const complete = screen.getByRole('button', { name: 'Complete session' })
+      expect(report).toHaveValue(saved)
+      expect(complete).toBeDisabled()
+      await act(async () => { await vi.advanceTimersByTimeAsync(5_100) })
+      expect(complete).toBeEnabled()
+      saved = 'New saved report'
+      await act(async () => { await vi.advanceTimersByTimeAsync(25_000) })
+      expect(report).toHaveValue(saved)
+      fireEvent.change(report, { target: { value: 'My unsaved draft' } })
+      saved = 'Another saved report'
+      await act(async () => { await vi.advanceTimersByTimeAsync(30_000) })
+      expect(screen.getByText(saved)).toBeInTheDocument()
+      expect(report).toHaveValue('My unsaved draft')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('labels report submission as patient-visible completion and saves only the server report schema', async () => {
     const state = await harness()
     render(<SessionDetails api={state.api} navigate={vi.fn()} />)

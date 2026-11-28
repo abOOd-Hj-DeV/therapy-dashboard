@@ -161,6 +161,7 @@ export function LiveCareRecord({ api, navigate }: Props) {
           </header>
           {session && (
             <SessionEditor
+              key={session.id}
               api={api}
               session={session}
               ready={ready}
@@ -246,14 +247,22 @@ function SessionEditor({
   const [decision, setDecision] = useState<Decision>(null)
   const [link, setLink] = useState(session.link || '')
   const [linkRejected, setLinkRejected] = useState(false)
-  const [report, setReport] = useState(session.summary || '')
+  const [reportDraft, setReportDraft] = useState<string | null>(null)
+  const savedReport = session.summary ?? ''
+  const report = reportDraft ?? savedReport
   const [now, setNow] = useState(Date.now())
+  const startsAt = careInstant(session)
+  useEffect(() => {
+    if (session.status !== 'confirmed' || startsAt === null || startsAt <= now) return
+    const timer = window.setTimeout(() => setNow(Date.now()), Math.min(startsAt - Date.now(), 2_147_483_647))
+    return () => window.clearTimeout(timer)
+  }, [startsAt, session.status, now])
   const canEdit = ready && !mutation.disabled
   const open = session.status === 'pending' || session.status === 'confirmed'
   const canComplete =
     session.status === 'confirmed' &&
     !!session.attendance_confirmed_at &&
-    (careInstant(session) ?? Infinity) <= now
+    (startsAt ?? Infinity) <= now
   const meeting = careMeetingUrl(session)
   const validLink = careMeetingLink(link.trim(), session.medium)
   const linkHint = session.medium === 'meet' ? 'استخدم رابط Google Meet لهذه الجلسة.'
@@ -298,7 +307,10 @@ function SessionEditor({
       body = { summary: report.trim() || null }
     }
     await mutation.run(path + endpoint, body, {
-      onSuccess: () => setDecision(null),
+      onSuccess: () => {
+        if (action === 'report' || action === 'complete') setReportDraft(null)
+        setDecision(null)
+      },
       success: 'حُدّثت الجلسة على الخادم.',
     })
   }
@@ -456,7 +468,7 @@ function SessionEditor({
             <textarea
               maxLength={5000}
               value={report}
-              onChange={(event) => setReport(event.target.value)}
+              onChange={(event) => setReportDraft(event.target.value === savedReport ? null : event.target.value)}
             />
           </label>
           <p>
