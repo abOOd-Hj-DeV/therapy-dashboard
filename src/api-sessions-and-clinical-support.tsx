@@ -226,7 +226,7 @@ export function ResourceStatus({
       {resource.error != null && (
         <div role="alert">
           <p>{apiErrorMessage(resource.error)}</p>
-          <p>Previously loaded {label}, if shown, may be out of date.</p>
+          {resource.data != null && <p>Showing {label} from the last successful load.</p>}
           <button className="soft-button" onClick={resource.reload}>
             Retry {label}
           </button>
@@ -259,7 +259,7 @@ export function useCareMutation(api: ApiClient, refresh: () => void) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [review, setReview] = useState(false)
+  const [review, setReview] = useState<'conflict' | 'unconfirmed' | null>(null)
   const [retryAt, setRetryAt] = useState(0)
   const [, setTick] = useState(0)
   const actor = api.getUser()?.id
@@ -352,7 +352,7 @@ export function useCareMutation(api: ApiClient, refresh: () => void) {
         failure.status >= 500
       ) {
         refresh()
-        if (!options.idempotent) setReview(true)
+        if (!options.idempotent) setReview(failure instanceof ApiError && failure.status === 409 ? 'conflict' : 'unconfirmed')
       }
       return false
     } finally {
@@ -368,9 +368,9 @@ export function useCareMutation(api: ApiClient, refresh: () => void) {
     notice,
     review,
     wait,
-    disabled: busy || !online || review || wait > 0,
+    disabled: busy || !online || !!review || wait > 0,
     acknowledge: () => {
-      setReview(false)
+      setReview(null)
       setError('')
     },
   }
@@ -391,8 +391,8 @@ export function MutationStatus({
       {mutation.review && (
         <div role="alert">
           <p>
-            The result may be unknown or conflicted. Review refreshed records before deciding
-            whether another write is needed. A new attempt may duplicate a note or revision.
+            {mutation.review === 'conflict' ? 'رفض الخادم العملية لتعارضها مع الحالة الحالية.' : 'لم يصل تأكيد تنفيذ العملية.'}
+            {' '}راجع السجل المحدّث قبل إعادة الإرسال لتجنب التكرار.
           </p>
           <button className="soft-button" disabled={!refreshed} onClick={mutation.acknowledge}>
             I reviewed the refreshed records

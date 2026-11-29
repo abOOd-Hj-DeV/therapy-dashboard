@@ -745,7 +745,7 @@ describe('live therapist sessions and clinical records', () => {
     await userEvent.type(await screen.findByLabelText('New Note'), 'Retain this uncertain note')
     await waitFor(() => expect(screen.getByRole('button', { name: 'Add Note' })).toBeEnabled())
     await userEvent.click(screen.getByRole('button', { name: 'Add Note' }))
-    await screen.findByText(/The result may be unknown or conflicted/)
+    await screen.findByText(/لم يصل تأكيد تنفيذ العملية/)
     await waitFor(() =>
       expect(
         screen.getByRole('button', { name: 'I reviewed the refreshed records' }),

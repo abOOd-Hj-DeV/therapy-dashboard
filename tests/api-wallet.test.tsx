@@ -275,15 +275,18 @@ describe('manual withdrawal request', () => {
       })
     },
   )
-  it.each(['19.99', '100.01', '25.501', '1e2', 'NaN', 'Infinity', '-20', '100001'])(
+  it.each([
+    ['19.99', 'الحد الأدنى'], ['100.01', 'الرصيد المتاح'], ['100001', 'سقف الطلب'],
+    ...['25.501', '1e2', 'NaN', 'Infinity', '-20'].map(value => [value, 'بخانتين عشريتين كحد أقصى']),
+  ])(
     'rejects precision, minimum or advisory balance violation %s before POST',
-    async (amount) => {
+    async (amount, reason) => {
       const h = await harness()
       await ready()
       openAndFill(amount)
       review()
       expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent(
-        'بخانتين عشريتين كحد أقصى',
+        reason,
       )
       expect(h.posts()).toHaveLength(0)
     },
@@ -301,14 +304,15 @@ describe('manual withdrawal request', () => {
     expect(h.posts()).toHaveLength(0)
   })
   it.each([
-    summary({ available: 19 }),
-    summary({ recent_withdrawals: [withdrawal()] }),
-    summary({ reserved: 1 }),
-    summary({ min_withdrawal: 100001, available: 200000 }),
-  ])('disables withdrawal under server restrictions (%j)', async (wallet) => {
+    [summary({ available: 19 }), /الرصيد المتاح أقل/],
+    [summary({ recent_withdrawals: [withdrawal()] }), /طلب السحب السابق قيد المراجعة/],
+    [summary({ reserved: 1 }), /يوجد مبلغ محجوز/],
+    [summary({ min_withdrawal: 100001, available: 200000 }), /الحد الأدنى للسحب يتجاوز/],
+  ] as const)('disables withdrawal under server restrictions (%j)', async (wallet, reason) => {
     const h = await harness({ wallet })
     await ready()
     expect(screen.getByRole('button', { name: 'طلب سحب' })).toBeDisabled()
+    expect(screen.getByText(reason)).toBeInTheDocument()
     expect(h.posts()).toHaveLength(0)
   })
   it('prevents rapid duplicate submission and modal dismissal during an in-flight POST', async () => {

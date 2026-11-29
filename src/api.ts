@@ -45,7 +45,20 @@ export class ApiError extends Error {
       retry_after?: number
     } = {},
   ) {
-    super(
+    const reasons: Record<string, string> = {
+      upload_required: 'لم يُرفق الملف المطلوب.',
+      upload_invalid: 'لم يستلم الخادم ملفاً صالحاً.',
+      upload_type: 'نوع الملف المرفوع غير مدعوم.',
+      upload_size: 'يتجاوز الملف المرفوع الحجم المسموح.',
+      chat_empty: 'الرسالة فارغة.',
+      chat_text_too_long: 'يتجاوز نص الرسالة الطول المسموح.',
+      report_session_cancelled: 'لا يمكن كتابة تقرير لجلسة ملغاة.',
+      report_session_unconfirmed: 'أكّد الموعد قبل كتابة التقرير.',
+      slot_past: 'وقت الموعد المختار مضى.',
+      slot_invalid_local: 'الوقت المختار غير صالح في منطقتك الزمنية.',
+      switch_already_answered: 'سُجّل رد المعالج على طلب التغيير بالفعل.',
+    }
+    super((code && Object.hasOwn(reasons, code) ? reasons[code] : null) ?? (
       status === 401
         ? 'انتهت جلستك. يرجى تسجيل الدخول مجدداً.'
         : status === 403
@@ -61,9 +74,9 @@ export class ApiError extends Error {
                   : status === 413
                     ? 'المحتوى المُرسل كبير جداً.'
                     : status === 0
-                      ? 'تعذّر الوصول إلى الخادم. تحقق من اتصالك. قد تكون النتيجة مجهولة.'
-                      : 'تعذّر على الخادم إكمال الطلب. حدّث قبل إعادة المحاولة.',
-    )
+                      ? 'لم يصل رد من الخادم. تحقق من اتصالك.'
+                      : 'تعذّر على الخادم إكمال الطلب. حدّث قبل إعادة المحاولة.'
+    ))
     this.name = 'ApiError'
   }
 }
@@ -78,14 +91,19 @@ export function apiId(value: string): string {
   return value
 }
 
-export function safeExternalUrl(value: string | null | undefined): string | null {
-  if (!value) return null
+export function externalLink(value: string | null | undefined): { href: string | null; reason?: string } {
   try {
-    const url = new URL(value)
-    return url.protocol === 'https:' && !url.username && !url.password ? url.href : null
+    const url = new URL(value ?? '')
+    if (url.protocol !== 'https:') return { href: null, reason: 'الرابط الخارجي لا يستخدم HTTPS.' }
+    if (url.username || url.password) return { href: null, reason: 'الرابط الخارجي يحتوي على بيانات دخول غير مسموح بها.' }
+    return { href: url.href }
   } catch {
-    return null
+    return { href: null, reason: 'صيغة الرابط الخارجي غير صالحة.' }
   }
+}
+
+export function safeExternalUrl(value: string | null | undefined): string | null {
+  return externalLink(value).href
 }
 
 type RequestOptions = {

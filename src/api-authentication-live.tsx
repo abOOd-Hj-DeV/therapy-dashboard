@@ -35,7 +35,7 @@ function phoneCountries(language: 'ar' | 'en') {
 }
 const countries = { ar: phoneCountries('ar'), en: phoneCountries('en') }
 const invalidPhoneMessage = 'أدخل رقم واتساب صالحاً.'
-const rejectedCredentials = 'رقم واتساب أو كلمة مرور غير صحيحة.'
+const rejectedCredentials = 'بيانات تسجيل الدخول غير صحيحة.'
 const resetRequestNotice = 'إذا كان الرقم مؤهلاً، قد يصلك رمز الاستعادة على واتساب.'
 
 function invitationError(error: ApiError) {
