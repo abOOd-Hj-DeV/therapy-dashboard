@@ -791,9 +791,8 @@ function useWithdrawalFlow(api: ApiClient, wallet: WalletSummary | null, reload:
         setRetryAt(memory.retryAt)
       }
       setError(apiErrorMessage(failure))
-      // 409 includes in-flight / expiry as well as an existing pending request;
-      // without server exception text these cannot safely be distinguished.
-      if (uncertainRef.current || status === 0 || status === 409 || status >= 500) {
+      const pendingWithdrawal = failure instanceof ApiError && status === 409 && failure.code === 'withdrawal_pending'
+      if (uncertainRef.current || status === 0 || (status === 409 && !pendingWithdrawal) || status >= 500) {
         uncertainRef.current = true
         setUncertain(true)
         setReconciled(false)
@@ -816,7 +815,7 @@ function useWithdrawalFlow(api: ApiClient, wallet: WalletSummary | null, reload:
             )
           }
         }
-      } else if (status === 422 || status === 403 || status === 413) {
+      } else if (pendingWithdrawal || status === 422 || status === 403 || status === 413) {
         // A definitive pre-commit rejection allows corrected intent with a new key.
         // Never clear an earlier unknown outcome based solely on a later rejection.
         intentRef.current = null

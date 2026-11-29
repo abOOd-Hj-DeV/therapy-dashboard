@@ -57,6 +57,9 @@ export class ApiError extends Error {
       slot_past: 'وقت الموعد المختار مضى.',
       slot_invalid_local: 'الوقت المختار غير صالح في منطقتك الزمنية.',
       switch_already_answered: 'سُجّل رد المعالج على طلب التغيير بالفعل.',
+      withdrawal_pending: 'طلب السحب السابق قيد المراجعة.',
+      withdrawal_below_minimum: 'مبلغ الطلب أقل من الحد الأدنى للسحب.',
+      withdrawal_insufficient_balance: 'يتجاوز مبلغ الطلب الرصيد المتاح للسحب.',
     }
     super((code && Object.hasOwn(reasons, code) ? reasons[code] : null) ?? (
       status === 401

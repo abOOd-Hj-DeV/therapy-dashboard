@@ -439,6 +439,15 @@ describe('manual withdrawal request', () => {
     openAndFill()
     expect(screen.getByLabelText('اسم صاحب الحساب (اختياري)')).toHaveValue('')
   })
+  it('separates a known pending withdrawal from an unknown in-flight conflict', async () => {
+    await harness({ onWithdraw: () => json({ code: 'withdrawal_pending' }, 409) })
+    await ready()
+    openAndFill()
+    review()
+    confirm()
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('طلب السحب السابق قيد المراجعة.'))
+    expect(screen.queryByRole('button', { name: 'إعادة الطلب نفسه' })).not.toBeInTheDocument()
+  })
   it('keeps an unmatched in-flight conflict locked and never invents a fresh key', async () => {
     const h = await harness({
       onWithdraw: () => json({ message: 'sensitive conflict details' }, 409),
