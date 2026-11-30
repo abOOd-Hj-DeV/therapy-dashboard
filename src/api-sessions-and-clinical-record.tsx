@@ -10,6 +10,7 @@ import {
   ResourceStatus,
   careDate,
   careInstant,
+  careMeetingLink,
   careMeetingUrl,
   useCareMutation,
   useCareOnline,
@@ -160,6 +161,7 @@ export function LiveCareRecord({ api, navigate }: Props) {
           </header>
           {session && (
             <SessionEditor
+              key={session.id}
               api={api}
               session={session}
               ready={ready}
@@ -244,15 +246,31 @@ function SessionEditor({
   const online = useCareOnline()
   const [decision, setDecision] = useState<Decision>(null)
   const [link, setLink] = useState(session.link || '')
-  const [report, setReport] = useState(session.summary || '')
+  const [linkRejected, setLinkRejected] = useState(false)
+  const [reportDraft, setReportDraft] = useState<string | null>(null)
+  const savedReport = session.summary ?? ''
+  const report = reportDraft ?? savedReport
   const [now, setNow] = useState(Date.now())
+  const startsAt = careInstant(session)
+  useEffect(() => {
+    if (session.status !== 'confirmed' || startsAt === null || startsAt <= now) return
+    const timer = window.setTimeout(() => setNow(Date.now()), Math.min(startsAt - Date.now(), 2_147_483_647))
+    return () => window.clearTimeout(timer)
+  }, [startsAt, session.status, now])
   const canEdit = ready && !mutation.disabled
   const open = session.status === 'pending' || session.status === 'confirmed'
   const canComplete =
     session.status === 'confirmed' &&
     !!session.attendance_confirmed_at &&
-    (careInstant(session) ?? Infinity) <= now
+    (startsAt ?? Infinity) <= now
   const meeting = careMeetingUrl(session)
+  const validLink = careMeetingLink(link.trim(), session.medium)
+  const linkHint = session.medium === 'meet' ? 'استخدم رابط Google Meet لهذه الجلسة.'
+    : session.medium === 'zoom' ? 'استخدم رابط Zoom لهذه الجلسة.'
+      : session.medium === 'whatsapp' ? 'استخدم رابط WhatsApp لهذه الجلسة.'
+        : 'وسيلة الاجتماع لا تدعم هذا الرابط.'
+  const linkError = !link.trim() ? '' : !safeExternalUrl(link.trim()) ? 'أدخل رابط HTTPS صالحاً.'
+    : !validLink ? linkHint : linkRejected ? 'رفض الخادم رابط الاجتماع. تحقق من صيغته ونطاقه.' : ''
   const timezone = api.getUser()?.timezone || 'UTC'
   const reschedule = session.reschedule
   const decisionCopy: Record<NonNullable<Decision>, string> = {
@@ -289,17 +307,28 @@ function SessionEditor({
       body = { summary: report.trim() || null }
     }
     await mutation.run(path + endpoint, body, {
-      onSuccess: () => setDecision(null),
+      onSuccess: () => {
+        if (action === 'report' || action === 'complete') setReportDraft(null)
+        setDecision(null)
+      },
       success: 'حُدّثت الجلسة على الخادم.',
     })
   }
   async function saveLink(event: FormEvent) {
     event.preventDefault()
-    if (!canEdit || !safeExternalUrl(link)) return
+    if (!canEdit || !validLink) return
+    setLinkRejected(false)
     await mutation.run(
       `/sessions/${apiId(session.id)}/link`,
       { link: link.trim() },
-      { success: 'حُفظ رابط الاجتماع على الخادم.' },
+      {
+        success: 'حُفظ رابط الاجتماع على الخادم.',
+        onFieldError: (fields) => {
+          if (!fields.includes('link')) return false
+          setLinkRejected(true)
+          return true
+        },
+      },
     )
   }
   return (
@@ -358,17 +387,21 @@ function SessionEditor({
               type="url"
               maxLength={500}
               value={link}
-              onChange={(event) => setLink(event.target.value)}
+              onChange={(event) => {
+                setLink(event.target.value)
+                setLinkRejected(false)
+              }}
+              aria-invalid={!!linkError}
+              aria-describedby="session-link-feedback"
               required
             />
           </label>
-          <p className="section-caption">
-            HTTPS only; use a {session.medium} meeting URL allowed by the server. Saving a link does
-            not create or start a meeting.
+          <p className="section-caption" id="session-link-feedback" aria-live="polite">
+            {linkError || linkHint}
           </p>
           <button
             className="teal-button"
-            disabled={!canEdit || !safeExternalUrl(link)}
+            disabled={!canEdit || !validLink}
             type="submit"
           >
             Save meeting link
@@ -435,7 +468,7 @@ function SessionEditor({
             <textarea
               maxLength={5000}
               value={report}
-              onChange={(event) => setReport(event.target.value)}
+              onChange={(event) => setReportDraft(event.target.value === savedReport ? null : event.target.value)}
             />
           </label>
           <p>

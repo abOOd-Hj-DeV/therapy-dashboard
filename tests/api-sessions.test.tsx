@@ -465,6 +465,38 @@ describe('live therapist sessions and clinical records', () => {
     expectNoPatientActions(state.calls)
   })
 
+  it('refreshes the clean report and completion clock but preserves a dirty draft', async () => {
+    vi.useFakeTimers()
+    try {
+      const startsAt = new Date(Date.now() + 5_000).toISOString()
+      let saved = 'Initial saved report'
+      const state = await harness({
+        override: (call) => call.path === `/sessions/${sessionId}`
+          ? json({ session: { ...canonical, starts_at: startsAt,
+              attendance_confirmed_at: startsAt, summary: saved }, status_log: [] })
+          : undefined,
+      })
+      render(<SessionDetails api={state.api} navigate={vi.fn()} />)
+      await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+      const report = screen.getByLabelText('Patient-visible session report')
+      const complete = screen.getByRole('button', { name: 'Complete session' })
+      expect(report).toHaveValue(saved)
+      expect(complete).toBeDisabled()
+      await act(async () => { await vi.advanceTimersByTimeAsync(5_100) })
+      expect(complete).toBeEnabled()
+      saved = 'New saved report'
+      await act(async () => { await vi.advanceTimersByTimeAsync(25_000) })
+      expect(report).toHaveValue(saved)
+      fireEvent.change(report, { target: { value: 'My unsaved draft' } })
+      saved = 'Another saved report'
+      await act(async () => { await vi.advanceTimersByTimeAsync(30_000) })
+      expect(screen.getByText(saved)).toBeInTheDocument()
+      expect(report).toHaveValue('My unsaved draft')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('labels report submission as patient-visible completion and saves only the server report schema', async () => {
     const state = await harness()
     render(<SessionDetails api={state.api} navigate={vi.fn()} />)
@@ -616,6 +648,25 @@ describe('live therapist sessions and clinical records', () => {
     expect(screen.queryByText('أحمد محمد')).not.toBeInTheDocument()
     expect(screen.queryByText('private server exception')).not.toBeInTheDocument()
     expectNoPatientActions(state.calls)
+  })
+
+  it('explains unsafe meeting hosts and server field rejection next to the link', async () => {
+    const state = await harness({
+      override: (call) => call.path.endsWith('/link')
+        ? json({ errors: { link: ['private field details'] } }, 422)
+        : undefined,
+    })
+    render(<SessionDetails api={state.api} navigate={vi.fn()} />)
+    const input = await screen.findByRole('textbox', { name: 'Meeting URL' })
+    const save = screen.getByRole('button', { name: 'Save meeting link' })
+    fireEvent.change(input, { target: { value: 'https://meet.google.com.example.test/meeting' } })
+    expect(save).toBeDisabled()
+    expect(input).toHaveAccessibleDescription('استخدم رابط Google Meet لهذه الجلسة.')
+    expect(state.writes()).toHaveLength(0)
+    fireEvent.change(input, { target: { value: 'https://meet.google.com/valid' } })
+    await userEvent.click(save)
+    await waitFor(() => expect(input).toHaveAccessibleDescription('رفض الخادم رابط الاجتماع. تحقق من صيغته ونطاقه.'))
+    expect(screen.queryByText(/private field details|حُفظ رابط الاجتماع على الخادم/)).not.toBeInTheDocument()
   })
 
   it('saves a real permitted meeting link and immediately cancels only after confirmation', async () => {
