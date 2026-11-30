@@ -61,7 +61,7 @@ function json(value: unknown, status = 200, headers: Record<string, string> = {}
 }
 type Handler = (init: RequestInit) => Response | Promise<Response>
 async function harness(
-  options: { wallet?: unknown; onWithdraw?: Handler; getStatus?: number } = {},
+  options: { wallet?: unknown; onWithdraw?: Handler; getStatus?: number; report?: unknown } = {},
 ) {
   let wallet = Object.hasOwn(options, 'wallet') ? options.wallet : summary()
   const transport = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
@@ -78,6 +78,7 @@ async function harness(
       return json({ message: 'Withdrawal request submitted for review.', withdrawal: request }, 202)
     }
     if (path.endsWith('/therapists/wallet')) return json(wallet, options.getStatus ?? 200)
+    if (path.endsWith('/therapists/reports')) return json(options.report)
     return json({
       data: [],
       unread_count: 0,
@@ -243,6 +244,47 @@ describe('live wallet summary and history', () => {
       expect(screen.queryByText('$41.5k')).not.toBeInTheDocument()
     },
   )
+})
+
+describe('live earnings report', () => {
+  it.each([
+    ['SAR', 348.75, 5, '348.75 ر.س'],
+    ['USD', 0, 0, '0.00 $'],
+  ])('shows the API period, gross total and paid-session count for %s', async (currency, gross, sessions, displayAmount) => {
+    const { transport } = await harness({
+      report: {
+        period: { from: '2026-10-01', to: '2026-10-31' },
+        sessions: { completed: 8 },
+        earnings: { currency, gross_completed_paid: gross, completed_paid_sessions: sessions },
+      },
+    })
+    await ready()
+    expect(transport.mock.calls.some(([url]) => String(url).endsWith('/therapists/reports'))).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Earnings' }))
+    const report = within(await screen.findByRole('region', { name: 'تقرير أرباح الجلسات' }))
+    expect(await report.findByText(displayAmount)).toBeInTheDocument()
+    expect(report.getByText('2026-10-01')).toBeInTheDocument()
+    expect(report.getByText('2026-10-31')).toBeInTheDocument()
+    expect(report.getByText(String(sessions))).toBeInTheDocument()
+    expect(transport).toHaveBeenCalledWith(
+      'https://wallet.example.test/api/v1/therapists/reports',
+      expect.objectContaining({ method: 'GET' }),
+    )
+  })
+
+  it.each([
+    { gross_completed_paid: 50, completed_paid_sessions: 2 },
+    { currency: 'USD', completed_paid_sessions: 2 },
+    { currency: 'USD', gross_completed_paid: 50 },
+  ])('does not substitute a currency or a zero when report fields are absent', async (earnings) => {
+    await harness({ report: { period: { from: '2026-10-01', to: '2026-10-31' }, earnings } })
+    await ready()
+    fireEvent.click(screen.getByRole('button', { name: 'Earnings' }))
+    const report = within(await screen.findByRole('region', { name: 'تقرير أرباح الجلسات' }))
+    expect(await report.findByRole('alert')).toHaveTextContent('تعذّر تحميل تقرير الأرباح')
+    expect(report.queryByRole('button', { name: 'إعادة تحميل التقرير' })).toBeEnabled()
+    expect(report.queryByText(/(?:0|50)\.00/)).not.toBeInTheDocument()
+  })
 })
 
 describe('manual withdrawal request', () => {

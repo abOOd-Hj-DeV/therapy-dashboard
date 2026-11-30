@@ -119,6 +119,59 @@ function money(amount: number, currency: string): string {
   const displayCurrency = currency === 'SAR' ? 'ر.س' : currency === 'USD' ? '$' : currency
   return `${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${displayCurrency}`
 }
+function reportDate(value: unknown): string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new ApiError(502)
+  return value
+}
+function earningsReportValue(value: unknown) {
+  const report = record(value)
+  const period = record(report.period)
+  const earnings = record(report.earnings)
+  const currency = earnings.currency
+  const completedPaidSessions = moneyValue(earnings.completed_paid_sessions)
+  if (
+    typeof currency !== 'string' ||
+    !currency.trim() ||
+    currency.length > 32 ||
+    !Number.isInteger(completedPaidSessions)
+  ) throw new ApiError(502)
+  return {
+    from: reportDate(period.from),
+    to: reportDate(period.to),
+    gross: moneyValue(earnings.gross_completed_paid),
+    completedPaidSessions,
+    currency,
+  }
+}
+function LiveEarningsReport({ api }: { api: ApiClient }) {
+  const resource = useApiResource<unknown>(api, '/therapists/reports')
+  let report: ReturnType<typeof earningsReportValue> | null = null
+  if (resource.data !== null && !resource.error) {
+    try {
+      report = earningsReportValue(resource.data)
+    } catch {
+      report = null
+    }
+  }
+  return (
+    <section className="wallet-summary" aria-label="تقرير أرباح الجلسات">
+      <h2>تقرير أرباح الجلسات</h2>
+      {resource.loading && <p role="status">جارٍ تحميل تقرير الأرباح…</p>}
+      {!resource.loading && !report && (
+        <p className="remaining-error" role="alert">
+          تعذّر تحميل تقرير الأرباح. <button onClick={resource.reload}>إعادة تحميل التقرير</button>
+        </p>
+      )}
+      {report && (
+        <>
+          <p>الفترة: <time>{report.from}</time> إلى <time>{report.to}</time></p>
+          <p>إجمالي قيمة الجلسات المدفوعة المكتملة قبل العمولة: <strong>{money(report.gross, report.currency)}</strong></p>
+          <p>عدد الجلسات المدفوعة المكتملة: <strong>{report.completedPaidSessions.toLocaleString()}</strong></p>
+        </>
+      )}
+    </section>
+  )
+}
 function maskAccount(value: unknown): string {
   return typeof value === 'string' && value.length > 4 ? `•••• ${value.slice(-4)}` : '••••'
 }
@@ -375,10 +428,12 @@ function LiveWallet({ api, navigate }: LiveProps) {
                     </article>
                   ))}
                 </div>
+              ) : tab === 'earnings' ? (
+                <LiveEarningsReport api={api} />
               ) : (
                 <div className="wallet-summary">
                   <header>
-                    <h2>{tab === 'earnings' ? 'ملخص صافي الأرباح' : 'نظرة المحفظة'}</h2>
+                    <h2>نظرة المحفظة</h2>
                   </header>
                   <p>
                     Monthly earnings, growth charts, session rates and patient-level transactions
