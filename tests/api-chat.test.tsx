@@ -650,6 +650,40 @@ describe('live Laravel chat integration', () => {
 })
 
 describe('live notification component for the shared Workspace', () => {
+  it('opens a switch notification on its own request, never on the clients list', async () => {
+    const navigate = vi.fn()
+    const item = (id: string, data: Record<string, unknown>) => ({
+      id,
+      data,
+      read_at: null,
+      created_at: null,
+    })
+    const { api } = await makeApi((path) =>
+      path.startsWith('/notifications?')
+        ? json({
+            data: [
+              item(notificationId, {
+                kind: 'therapist_switch',
+                switch_id: conversationA,
+                status: 'pending',
+              }),
+              item(messageB, { kind: 'therapist_switch', switch_id: '../clients' }),
+            ],
+            unread_count: 2,
+            pagination,
+          })
+        : json({}, 404),
+    )
+    render(<LiveNotifications api={api} navigate={navigate} />)
+    const articles = (await screen.findAllByRole('article')).map((article) => within(article))
+    fireEvent.click(articles[0].getAllByRole('button').at(-1)!)
+    fireEvent.click(articles[1].getAllByRole('button').at(-1)!)
+    expect(navigate.mock.calls).toEqual([
+      [`/switch-requests?request=${conversationA}`],
+      ['/switch-requests'],
+    ])
+  })
+
   it('uses kind mapping and generic fallback, reads without deleting, refreshes count, and navigates with sender UUID', async () => {
     let read = false
     const navigate = vi.fn()

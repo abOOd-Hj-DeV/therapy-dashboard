@@ -84,13 +84,22 @@ function destination(item: StoredNotification): string | null {
     ].includes(kind)
   )
     return '/sessions'
+  if (kind === 'therapist_switch') {
+    // Opens the decision inbox on the very request this notification is about.
+    try {
+      return typeof item.data.switch_id === 'string'
+        ? `/switch-requests?request=${apiId(item.data.switch_id)}`
+        : '/switch-requests'
+    } catch {
+      return '/switch-requests'
+    }
+  }
   if (
     [
       'assessment_completed',
       'red_flag_raised',
       'red_flag_priority_raised',
       'red_flag_escalated',
-      'therapist_switch',
       'patient_transferred',
       'parallel_layer_updated',
       'emergency_contact_requested',
@@ -215,7 +224,9 @@ function ActorNotifications({ api, navigate, onUnreadCount }: Props & { api: Api
                     </time>
                   </div>
                   <p>افتح الصفحة المعنية لعرض المعلومات المصرّح بها حالياً.</p>
-                  <span className="notification-read-state">{item.read_at ? 'Read' : 'Unread'}</span>
+                  <span className="notification-read-state">
+                    {item.read_at ? 'Read' : 'Unread'}
+                  </span>
                   <div className="notification-actions">
                     <button
                       disabled={busy || !online || !!resource.retryAt || !!item.read_at}
