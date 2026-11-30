@@ -143,6 +143,21 @@ afterEach(() => {
 })
 
 describe('live wallet summary and history', () => {
+  it.each([
+    ['SAR', 'ر.س'],
+    ['USD', '$'],
+    ['SARK', 'SARK'],
+  ])('labels net earnings and formats the API currency %s', async (currency, displayCurrency) => {
+    await harness({ wallet: summary({ currency, earned: 154.25 }) })
+    await ready()
+    const labels = screen.getAllByText('صافي الأرباح المكتسبة')
+    expect(labels).toHaveLength(2)
+    for (const label of labels) {
+      expect(label.parentElement).toHaveTextContent(`154.25 ${displayCurrency}`)
+    }
+    expect(screen.getAllByText(`100.00 ${displayCurrency}`)).toHaveLength(3)
+  })
+
   it('uses the exact root response, dynamic currency and separately named server metrics without fictitious charts', async () => {
     const h = await harness({
       wallet: summary({ currency: 'CUSTOM', reserved: 12, available: 88 }),

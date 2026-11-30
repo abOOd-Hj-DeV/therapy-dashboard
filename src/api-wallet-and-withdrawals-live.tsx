@@ -110,8 +110,8 @@ function walletValue(value: unknown): WalletSummary {
   }
 }
 function money(amount: number, currency: string): string {
-  // Currency is deployment-configured, not necessarily an ISO code.
-  return `${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`
+  const displayCurrency = currency === 'SAR' ? 'ر.س' : currency === 'USD' ? '$' : currency
+  return `${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${displayCurrency}`
 }
 function maskAccount(value: unknown): string {
   return typeof value === 'string' && value.length > 4 ? `•••• ${value.slice(-4)}` : '••••'
@@ -266,7 +266,7 @@ function LiveWallet({ api, navigate }: LiveProps) {
                   </header>
                   <div className="wallet-total-numbers">
                     <div>
-                      <span>صافي المكتسب</span>
+                      <span>صافي الأرباح المكتسبة</span>
                       <strong>{money(wallet.earned, wallet.currency)}</strong>
                     </div>
                     <div>
@@ -288,7 +288,7 @@ function LiveWallet({ api, navigate }: LiveProps) {
                   </strong>
                 </button>
                 <p>
-                  <span>صافي المكتسب</span>
+                  <span>صافي الأرباح المكتسبة</span>
                   <span>{money(wallet.earned, wallet.currency)}</span>
                 </p>
                 <p>
