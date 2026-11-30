@@ -1,3 +1,8 @@
+.wallet-workspace .brand-wordmark-text {
+  width: auto;
+  color: #135e66;
+  font: 700 22px/21px 'IBM Plex Sans Arabic', sans-serif;
+}
 .secondary-workspace .secondary-offline-banner {
   align-items: flex-start;
   gap: 12px;

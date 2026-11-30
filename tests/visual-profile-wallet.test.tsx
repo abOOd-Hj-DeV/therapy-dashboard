@@ -74,18 +74,27 @@ beforeEach(() => {
 
 describe('profile/wallet designed component regression contracts', () => {
   it('retains direct live overview section/request actions and uses a natural-height summary', async () => {
-    const { api, transport } = await harness()
+    const { api, transport } = await harness({
+      '/therapists/reports': {
+        period: { from: '2026-10-01', to: '2026-10-31' },
+        earnings: { currency: 'EUR', gross_completed_paid: 175, completed_paid_sessions: 7 },
+      },
+    })
     const { container } = render(<Wallet api={api} navigate={vi.fn()} />)
     await screen.findByText('إجمالي صافي الأرباح')
     expect(container.querySelector('.wallet-live.wallet-overview')).not.toBeNull()
     expect(container.querySelector('.wallet-chart')).toBeNull()
-    expect(container.querySelector('.wallet-summary')).toHaveTextContent('not provided by the wallet API')
-    const nav = within(screen.getByRole('navigation', { name: 'Wallet sections' }))
-    fireEvent.click(nav.getByRole('button', { name: 'Earnings' }))
-    expect(screen.getByRole('heading', { name: 'ملخص صافي الأرباح' })).toBeInTheDocument()
-    fireEvent.click(nav.getByRole('button', { name: 'Overview' }))
+    const overview = container.querySelector('.wallet-summary')
+    expect(overview).toHaveTextContent('لا توفّر واجهة المحفظة البرمجية الأرباح الشهرية أو مخططات النمو أو أسعار الجلسات أو المعاملات المالية لكل مريض.')
+    expect(overview).toHaveTextContent('الأرباح المكتسبة صافية بعد خصم عمولة قدرها 20%. لا يمكن سحب الأرباح المعلّقة، والمبالغ المحجوزة مستبعدة بالفعل من الرصيد المتاح.')
+    expect(overview).not.toHaveTextContent(/[A-Za-z]/)
+    const nav = within(screen.getByRole('navigation', { name: 'أقسام المحفظة' }))
+    fireEvent.click(nav.getByRole('button', { name: 'الأرباح' }))
+    expect(screen.getByRole('heading', { name: 'تقرير أرباح الجلسات' })).toBeInTheDocument()
+    expect(await screen.findByText('175.00 EUR')).toBeInTheDocument()
+    fireEvent.click(nav.getByRole('button', { name: 'نظرة عامة' }))
     fireEvent.click(nav.getByRole('button', { name: 'طلب سحب' }))
-    expect(screen.getByRole('dialog')).toHaveTextContent('manual finance review')
+    expect(screen.getByRole('dialog')).toHaveTextContent('سيُرسل طلبك إلى الفريق المالي للمراجعة')
     expect(transport.mock.calls.every(([input]) => !String(input).endsWith('/withdraw'))).toBe(true)
     // Static CSS contracts only: jsdom does not verify phone rendering or overflow.
     expect(repairCss).toMatch(/@media \(max-width: 600px\)/)
@@ -104,12 +113,12 @@ describe('profile/wallet designed component regression contracts', () => {
     const { api } = await harness({ '/therapists/wallet': { ...wallet, recent_withdrawals: recent } })
     render(<Wallet api={api} navigate={vi.fn()} />)
     await screen.findByText('إجمالي صافي الأرباح')
-    fireEvent.click(screen.getByRole('button', { name: 'Withdrawals' }))
-    await waitFor(() => expect(screen.getByText('Rejected')).toHaveClass('withdrawal-rejected'))
-    expect(screen.getByText('Approved')).toHaveClass('withdrawal-approved')
-    expect(screen.getByText('Pending')).toHaveClass('withdrawal-pending')
-    expect(screen.getByText('Paid')).toHaveClass('completed')
-    expect(screen.getByText(/Review note: Not approved/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'طلبات السحب' }))
+    await waitFor(() => expect(screen.getByText('مرفوض')).toHaveClass('withdrawal-rejected'))
+    expect(screen.getByText('معتمد')).toHaveClass('withdrawal-approved')
+    expect(screen.getByText('قيد المراجعة')).toHaveClass('withdrawal-pending')
+    expect(screen.getByText('مدفوع')).toHaveClass('completed')
+    expect(screen.getByText(/ملاحظة المراجعة: Not approved/)).toBeInTheDocument()
     expect(screen.queryByText('destination-1234')).not.toBeInTheDocument()
   })
 
