@@ -355,6 +355,19 @@ describe('live earnings report', () => {
 })
 
 describe('manual withdrawal request', () => {
+  it('does not render a stray zero under the review button without a retry countdown', async () => {
+    await harness()
+    await ready()
+    fireEvent.click(screen.getByRole('button', { name: 'طلب سحب' }))
+    const dialog = within(screen.getByRole('dialog'))
+    const form = dialog.getByRole('button', { name: 'مراجعة الطلب' }).closest('form')!
+    const unwrappedText = Array.from(form.childNodes)
+      .filter((node) => node.nodeType === Node.TEXT_NODE)
+      .map((node) => node.textContent?.trim())
+    expect(unwrappedText).not.toContain('0')
+    expect(dialog.queryByRole('status')).not.toBeInTheDocument()
+  })
+
   it('requires confirmation, sends exact documented JSON/headers and reports pending review instead of funds transferred', async () => {
     const h = await harness()
     await ready()
@@ -634,9 +647,12 @@ describe('manual withdrawal request', () => {
     review()
     await act(async () => confirm())
     expect(screen.getByRole('alert')).toHaveTextContent('طلبات كثيرة جداً')
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getByRole('status')).toHaveTextContent(/الثواني المتبقية: [1-9]\d*\./)
     expect(screen.getByRole('button', { name: 'تأكيد الطلب للمراجعة' })).toBeDisabled()
     expect(h.posts()).toHaveLength(1)
     await act(async () => vi.advanceTimersByTimeAsync(2100))
+    expect(dialog.queryByRole('status')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'تأكيد الطلب للمراجعة' })).toBeEnabled()
     await act(async () => confirm())
     expect(h.posts()).toHaveLength(2)

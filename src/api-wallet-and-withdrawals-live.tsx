@@ -619,7 +619,7 @@ function LiveWallet({ api, navigate }: LiveProps) {
                   {flow.error}
                 </p>
               )}
-              {flow.waiting && (
+              {flow.waiting > 0 && (
                 <p role="status">يرجى الانتظار قبل إعادة المحاولة. الثواني المتبقية: {flow.waiting}.</p>
               )}
             </form>
