@@ -24,6 +24,12 @@ type Withdrawal = {
   reviewed_at: string | null
   created_at: string | null
 }
+const withdrawalStatusLabels: Record<Withdrawal['status'], string> = {
+  pending: 'قيد المراجعة',
+  approved: 'معتمد',
+  rejected: 'مرفوض',
+  paid: 'مدفوع',
+}
 type WalletSummary = {
   currency: string
   commission_rate: number
@@ -357,13 +363,13 @@ function LiveWallet({ api, navigate }: LiveProps) {
                           {formatTimestamp(item.created_at, api.getUser()?.timezone || 'UTC') || 'التاريخ غير متاح'}
                         </small>
                         {item.status === 'rejected' && item.note && (
-                          <small>Review note: {item.note}</small>
+                          <small>ملاحظة المراجعة: {item.note}</small>
                         )}
                       </div>
                       <div className="wallet-transaction-status">
                         <strong>{money(item.amount, wallet.currency)}</strong>
                         <span className={item.status === 'paid' ? 'completed' : `withdrawal-${item.status}`}>
-                          {item.status[0].toUpperCase() + item.status.slice(1)}
+                          {withdrawalStatusLabels[item.status]}
                         </span>
                       </div>
                     </article>
