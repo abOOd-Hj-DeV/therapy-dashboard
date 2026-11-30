@@ -17,6 +17,8 @@ type Conversation = {
   patient: { id: string; name: string | null }
   therapist: { id: string; name: string | null }
   status: 'active' | 'closed'
+  /** false once the patient is assigned to another therapist, even before the thread is closed */
+  can_send?: boolean
   unread_count: number
   last_message_at: string | null
 }
@@ -189,7 +191,7 @@ function ActorChats({
                   </span>
                   <span>
                     <small>
-                      {item.status === 'closed' ? 'محادثة مغلقة' : 'Conversation'}
+                      {item.status === 'closed' || item.can_send === false ? 'محادثة مغلقة' : 'Conversation'}
                     </small>
                     {item.unread_count > 0 && (
                       <i aria-label={`${item.unread_count} رسائل غير مقروءة`}>{item.unread_count}</i>
@@ -347,7 +349,9 @@ function ChatThread({
   const [downloadBusy, setDownloadBusy] = useState(false)
   const downloadLock = useRef(false)
   const denied = resource.error?.status === 403 || resource.error?.status === 404
-  const closed = resource.data?.conversation?.status === 'closed'
+  const closed =
+    resource.data?.conversation?.status === 'closed' ||
+    resource.data?.conversation?.can_send === false
   const readOnly =
     closed || conflict || denied || !resource.data || (!!pendingRequest && resource.loading)
   const threadName = resource.data?.conversation?.patient.name || name

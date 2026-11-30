@@ -232,6 +232,30 @@ describe('live Laravel chat integration', () => {
     expect(screen.getByLabelText('Message', { exact: true })).toBeDisabled()
   })
 
+  it('treats a transferred patient thread as read-only before any send attempt', async () => {
+    const { api, transport } = await makeApi((path, init) => {
+      if (path.startsWith(`/chat/${patientA}?`))
+        return json({
+          conversation: { ...conversation(patientA, 'active'), can_send: false },
+          data: [message()],
+          pagination,
+        })
+      return baseHandler(path, init)
+    })
+    render(<Chats api={api} navigate={vi.fn()} />)
+    await screen.findByRole('button', { name: /^Client A/ })
+    selectClient()
+    await screen.findByText('History A')
+    expect(screen.getByLabelText('Message', { exact: true })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'إرسال الرسالة' })).toBeDisabled()
+    expect(screen.getByText(/This conversation is closed/)).toBeInTheDocument()
+    expect(
+      transport.mock.calls.filter(
+        ([url, init]) => String(url).endsWith(`/chat/${patientA}`) && init?.method === 'POST',
+      ),
+    ).toHaveLength(0)
+  })
+
   it('refetches after send conflict and makes the newly closed conversation read-only without clearing the draft', async () => {
     let closed = false
     const { api } = await makeApi((path, init) => {
