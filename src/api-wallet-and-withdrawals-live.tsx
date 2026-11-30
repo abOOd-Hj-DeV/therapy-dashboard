@@ -436,13 +436,12 @@ function LiveWallet({ api, navigate }: LiveProps) {
                     <h2>نظرة المحفظة</h2>
                   </header>
                   <p>
-                    Monthly earnings, growth charts, session rates and patient-level transactions
-                    are not provided by the wallet API.
+                    لا توفّر واجهة المحفظة البرمجية الأرباح الشهرية أو مخططات النمو أو أسعار
+                    الجلسات أو المعاملات المالية لكل مريض.
                   </p>
                   <p>
-                    Earned amounts are net after {Math.round(wallet.commission_rate * 100)}%
-                    commission. Pending earnings are not withdrawable. Reserved amounts are already
-                    excluded from available balance.
+                    الأرباح المكتسبة صافية بعد خصم عمولة قدرها {Math.round(wallet.commission_rate * 100)}%.
+                    لا يمكن سحب الأرباح المعلّقة، والمبالغ المحجوزة مستبعدة بالفعل من الرصيد المتاح.
                   </p>
                   <p>أعداد الجلسات معرّفة بشكل منفصل؛ ليست إجمالاً لكل الجلسات.</p>
                 </div>
