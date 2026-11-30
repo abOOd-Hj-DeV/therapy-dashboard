@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { ApiClient, apiId, safeExternalUrl } from './api'
+import { ApiClient, apiId, externalLink, safeExternalUrl } from './api'
 import { formatCalendarDate, formatTimestamp } from './display-date'
 import { Workspace } from './Workspace'
 import { Modal } from './ui'
@@ -999,7 +999,7 @@ function ClinicalEditor({
 }
 
 function ContentText({ item }: { item: CareContent }) {
-  const url = safeExternalUrl(item.url)
+  const { href: url, reason } = externalLink(item.url)
   return (
     <>
       <strong>{item.title}</strong>
@@ -1016,7 +1016,7 @@ function ContentText({ item }: { item: CareContent }) {
           Open content link
         </a>
       ) : (
-        item.url && <p>الرابط الخارجي غير الآمن أو غير المدعوم غير متاح.</p>
+        item.url && <p>{reason}</p>
       )}
     </>
   )

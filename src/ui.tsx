@@ -6,15 +6,17 @@ export function Icon({ name, className = '' }: { name: string; className?: strin
   return <img className={`icon ${className}`} src={asset(name)} alt="" aria-hidden="true" />
 }
 
-export function Logo({ wordmark = false }: { wordmark?: boolean }) {
+export function Logo({ wordmark = false, wordmarkText }: { wordmark?: boolean; wordmarkText?: string }) {
   return (
-    <span className="brand" aria-label="Sakina">
+    <span className="brand" aria-label={wordmarkText ?? 'Sakina'}>
       <span className="brand-symbol">
         <img src={asset('auth-imgRectangle6.png')} alt="" />
       </span>
-      {wordmark && (
+      {wordmark && (wordmarkText ? (
+        <span className="brand-wordmark brand-wordmark-text" aria-hidden="true">{wordmarkText}</span>
+      ) : (
         <img className="brand-wordmark" src={asset('dashboard-imgLabel.png')} alt="Sakina" />
-      )}
+      ))}
     </span>
   )
 }

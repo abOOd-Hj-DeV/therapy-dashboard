@@ -178,25 +178,25 @@ function ActorNotifications({ api, navigate, onUnreadCount }: Props & { api: Api
         <p role="alert">
           {error || apiErrorMessage(resource.error)}{' '}
           <button disabled={!!resource.retryAt || !online} onClick={resource.reload}>
-            Retry notifications
+            إعادة تحميل الإشعارات
           </button>
         </p>
       )}
       {!!resource.retryAt && <p role="status">بانتظار إعادة المحاولة على الخادم.</p>}
       {resource.data && (
         <>
-          <p className="notification-count">{resource.data.unread_count} unread notifications</p>
+          <p className="notification-count">إشعارات غير مقروءة: {resource.data.unread_count}</p>
           <button
             className="soft-button notification-mark-all"
             disabled={busy || !online || !!resource.retryAt || !resource.data.unread_count}
             onClick={() => void read()}
           >
-            Mark all read
+            وضع الكل كمقروء
           </button>
-          {resource.data.data.length === 0 && !resource.error && <p>No notifications.</p>}
+          {resource.data.data.length === 0 && !resource.error && <p>لا توجد إشعارات.</p>}
           {resource.data.data.map((item) => {
             const route = destination(item)
-            const created = formatTimestamp(item.created_at, api.getUser()?.timezone || 'UTC')
+            const created = formatTimestamp(item.created_at, api.getUser()?.timezone || 'UTC', 'ar-SY-u-nu-latn')
             return (
               <article
                 key={item.id}
@@ -225,14 +225,14 @@ function ActorNotifications({ api, navigate, onUnreadCount }: Props & { api: Api
                   </div>
                   <p>افتح الصفحة المعنية لعرض المعلومات المصرّح بها حالياً.</p>
                   <span className="notification-read-state">
-                    {item.read_at ? 'Read' : 'Unread'}
+                    {item.read_at ? 'مقروء' : 'غير مقروء'}
                   </span>
                   <div className="notification-actions">
                     <button
                       disabled={busy || !online || !!resource.retryAt || !!item.read_at}
                       onClick={() => void read(item.id)}
                     >
-                      {item.read_at ? 'Read' : 'وضع كمقروء'}
+                      {item.read_at ? 'مقروء' : 'وضع كمقروء'}
                     </button>
                     {route && navigate && (
                       <button
@@ -259,10 +259,10 @@ function ActorNotifications({ api, navigate, onUnreadCount }: Props & { api: Api
               disabled={page <= 1 || resource.loading || busy || !!resource.retryAt}
               onClick={() => setPage(page - 1)}
             >
-              Previous notifications
+              الإشعارات السابقة
             </button>
             <span>
-              Page {page} of {resource.data.pagination.last_page}
+              الصفحة {page} من {resource.data.pagination.last_page}
             </span>
             <button
               disabled={
@@ -273,7 +273,7 @@ function ActorNotifications({ api, navigate, onUnreadCount }: Props & { api: Api
               }
               onClick={() => setPage(page + 1)}
             >
-              Next notifications
+              الإشعارات التالية
             </button>
           </nav>
         </>

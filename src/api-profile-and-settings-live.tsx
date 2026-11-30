@@ -481,7 +481,9 @@ function ProfileActor({
                 }}
               />
             ) : (
-              <Unavailable close={close} />
+              <Unavailable close={close} message={dashboard.error ? apiErrorMessage(dashboard.error)
+                : dashboard.loading ? 'جارٍ تحميل ساعات العمل…'
+                  : !dashboard.data?.therapist ? 'لم تتوفر بيانات المعالج.' : 'لم تتوفر المنطقة الزمنية لتعديل ساعات العمل.'} />
             ))}
           {dialog === 'holidays' && (
             <BlockedPeriods
@@ -609,11 +611,11 @@ function Info({
     </div>
   )
 }
-function Unavailable({ close }: { close: () => void }) {
+function Unavailable({ close, message }: { close: () => void; message: string }) {
   return (
     <>
       <p role="alert">
-        Working hours are unavailable. Wait for loading or resolve access issues before editing.
+        {message}
       </p>
       <button className="remaining-cancel" onClick={close}>
         Close

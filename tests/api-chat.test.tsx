@@ -532,15 +532,12 @@ describe('live Laravel chat integration', () => {
     fireEvent.change(screen.getByLabelText('مرفق رسالة'), {
       target: { files: [new File(['<svg/>'], 'unsafe.svg', { type: 'image/svg+xml' })] },
     })
-    expect(
-      screen.getByText(
-        /اختر صورة مسموحة \(حتى 5 م\.ب\) أو ملف صوت أو PDF\/نص\/Word \(حتى 10 م\.ب\)\. تحقق الخادم من الملفات هو المرجع النهائي\./,
-      ),
-    ).toBeInTheDocument()
+    expect(screen.getByText('نوع المرفق غير مدعوم.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'إرسال الرسالة' })).toBeDisabled()
     const large = new File(['x'], 'large.png', { type: 'image/png' })
     Object.defineProperty(large, 'size', { value: 5 * 1024 * 1024 + 1 })
     fireEvent.change(screen.getByLabelText('مرفق رسالة'), { target: { files: [large] } })
+    expect(screen.getByText('حجم المرفق يتجاوز 5 ميغابايت.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'إرسال الرسالة' })).toBeDisabled()
     expect(transport.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
   })
@@ -725,7 +722,7 @@ describe('live notification component for the shared Workspace', () => {
     })
     render(<LiveNotifications api={api} navigate={navigate} />)
     await screen.findByText('رسالة رعاية جديدة')
-    expect(screen.getByText('30 Sept 2026, 22:15')).toHaveAttribute(
+    expect(screen.getByText('30\u200f/09\u200f/2026، 10:15 م')).toHaveAttribute(
       'datetime',
       '2026-10-01T00:15:00+02:00',
     )
@@ -736,14 +733,14 @@ describe('live notification component for the shared Workspace', () => {
     expect(navigate).toHaveBeenCalledWith(`/chats?client=${patientA}`)
     const article = screen.getByText('رسالة رعاية جديدة').closest('article')!
     fireEvent.click(within(article).getByRole('button', { name: 'وضع كمقروء' }))
-    await screen.findByText('1 unread notifications')
+    await screen.findByText('إشعارات غير مقروءة: 1')
     expect(screen.getByText('رسالة رعاية جديدة')).toBeInTheDocument()
     expect(
       transport.mock.calls.some(([url]) =>
         String(url).includes(`/notifications/${notificationId}/read`),
       ),
     ).toBe(true)
-    fireEvent.click(screen.getByRole('button', { name: 'Mark all read' }))
+    fireEvent.click(screen.getByRole('button', { name: 'وضع الكل كمقروء' }))
     await waitFor(() =>
       expect(
         transport.mock.calls.some(([url]) => String(url).endsWith('/notifications/read-all')),

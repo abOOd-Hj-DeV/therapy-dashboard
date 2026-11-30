@@ -65,6 +65,8 @@ export function Workspace({
 }: WorkspaceProps) {
   const user = api?.getUser()
   const notifications = api ? [] : demoNotifications
+  const liveWallet = !!api && active === 'Wallet'
+  const notificationsLabel = liveWallet ? 'الإشعارات' : 'Notifications'
   const params = new URLSearchParams(window.location.search)
   const initial = params.get('state')
   const [collapsed, setCollapsed] = useState(initial === 'collapsed')
@@ -159,7 +161,7 @@ export function Workspace({
     else
       setNotice(
         api
-          ? `${label}: هذه الميزة غير متاحة في API المعالج.`
+          ? `${label}: هذه الميزة غير متاحة في ${liveWallet ? 'لوحة المعالج' : 'API المعالج'}.`
           : `${label}: هذه الشاشة غير مضمّنة في التصاميم المتوفّرة. لا يوجد خادم متصل.`,
       )
   }
@@ -195,7 +197,7 @@ export function Workspace({
       <aside ref={sidebarRef} tabIndex={expanded ? -1 : undefined} className="sidebar" aria-label="التنقل الرئيسي">
         <div>
           <header className="sidebar-header">
-            <Logo wordmark />
+            <Logo wordmark wordmarkText={liveWallet ? 'سكينة' : undefined} />
             <button
               className="icon-button collapse-button"
               aria-label={
@@ -275,7 +277,7 @@ export function Workspace({
             )}
             <span className="profile-copy">
               <strong>{api ? user?.name : 'د. عيسى الحداد'}</strong>
-              <small>{api ? 'Therapist' : 'معالج نفسي مرخص'}</small>
+              <small>{liveWallet ? 'معالج' : api ? 'Therapist' : 'معالج نفسي مرخص'}</small>
             </span>
             <DesignIcon name="part2-03-imgIcon.svg" />
           </button>
@@ -318,7 +320,7 @@ export function Workspace({
             </button>
             <button
               className="icon-button"
-              aria-label="Notifications"
+              aria-label={notificationsLabel}
               aria-expanded={notificationOpen}
               onClick={() => setNotificationOpen(!notificationOpen)}
             >
@@ -363,10 +365,10 @@ export function Workspace({
         <div
           className="notifications-panel secondary-notifications"
           role="region"
-          aria-label="Notifications"
+          aria-label={notificationsLabel}
         >
           <header>
-            <h2>Notifications</h2>
+            <h2>{notificationsLabel}</h2>
             <button
               className="icon-button"
               aria-label="إغلاق الإشعارات"

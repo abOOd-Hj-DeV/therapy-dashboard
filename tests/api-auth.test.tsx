@@ -305,7 +305,7 @@ describe('live authentication public API integration', () => {
     )
     login()
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'رقم واتساب أو كلمة مرور غير صحيحة.',
+      'بيانات تسجيل الدخول غير صحيحة.',
     )
     expect(screen.queryByText('تحقق من هذا الحقل.')).not.toBeInTheDocument()
     expect(screen.getByLabelText('رقم واتساب')).toHaveAttribute('aria-invalid', 'false')
