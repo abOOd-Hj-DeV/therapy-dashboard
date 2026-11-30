@@ -194,7 +194,7 @@ describe('live wallet Arabic UI', () => {
     expect(screen.getByRole('heading', { name: 'تأكيد طلب المراجعة اليدوية' })).toBeInTheDocument()
     expectArabicWallet(view.container)
     confirm()
-    await screen.findByText(/لا يمكن طلب السحب إذا كان الرصيد المتاح أقل من الحد الأدنى/)
+    await screen.findByText('طلب السحب السابق قيد المراجعة.')
     expectArabicWallet(view.container)
   })
 
