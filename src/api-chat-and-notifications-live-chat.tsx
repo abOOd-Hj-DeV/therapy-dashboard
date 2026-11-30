@@ -522,10 +522,14 @@ function ChatThread({
           requestRef.current = null
           setPendingRequest(null)
         }
-        if (failure instanceof ApiError && failure.fields.attachment)
-          setError('تحقق من نوع المرفق وحجمه. يتحقق الخادم من محتوى الملفات.')
+        if (failure instanceof ApiError && failure.status === 413)
+          setError('حجم الرسالة يتجاوز الحد المسموح للإرسال.')
+        else if (failure instanceof ApiError && (failure.code?.startsWith('upload_') || failure.code?.startsWith('chat_')))
+          setError(failure.message)
+        else if (failure instanceof ApiError && failure.fields.attachment)
+          setError('رفض الخادم المرفق. اختر ملفاً آخر.')
         else if (failure instanceof ApiError && failure.fields.content)
-          setError('تحقق من الرسالة. استخدم نصاً حتى 4,000 حرف أو مرفقاً مسموحاً.')
+          setError('رفض الخادم نص الرسالة.')
       }
     } finally {
       lifetime.current.controllers.delete(controller)
@@ -537,10 +541,12 @@ function ChatThread({
   function chooseFile(value: File | null) {
     if (!value) return
     const max = IMAGE_TYPES.includes(value.type) ? 5 * 1024 * 1024 : 10 * 1024 * 1024
-    if (!FILE_TYPES.includes(value.type) || value.size > max || value.size === 0) {
-      setError(
-        'اختر صورة مسموحة (حتى 5 م.ب) أو ملف صوت أو PDF/نص/Word (حتى 10 م.ب). تحقق الخادم من الملفات هو المرجع النهائي.',
-      )
+    const reason = !FILE_TYPES.includes(value.type) ? 'نوع المرفق غير مدعوم.'
+      : value.size === 0 ? 'المرفق فارغ.'
+      : value.size > max ? `حجم المرفق يتجاوز ${max / (1024 * 1024)} ميغابايت.`
+      : null
+    if (reason) {
+      setError(reason)
       if (fileRef.current) fileRef.current.value = ''
       return
     }

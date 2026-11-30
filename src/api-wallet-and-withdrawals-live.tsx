@@ -127,14 +127,14 @@ function payoutField(item: Withdrawal, field: string): unknown {
     ? item.payout_details[field]
     : undefined
 }
-function isRestricted(wallet: WalletSummary | null): boolean {
-  return (
-    !wallet ||
-    Math.max(1, wallet.min_withdrawal) > 100000 ||
-    wallet.available < Math.max(1, wallet.min_withdrawal) ||
-    wallet.reserved > 0 ||
-    wallet.recent_withdrawals.some((item) => item.status === 'pending')
-  )
+function withdrawalBlocker(wallet: WalletSummary | null): string | null {
+  if (!wallet) return 'لم تُحمّل بيانات المحفظة.'
+  if (wallet.recent_withdrawals.some((item) => item.status === 'pending')) return 'طلب السحب السابق قيد المراجعة.'
+  if (wallet.reserved > 0) return 'يوجد مبلغ محجوز لطلب سحب قائم.'
+  const minimum = Math.max(1, wallet.min_withdrawal)
+  if (minimum > 100000) return 'الحد الأدنى للسحب يتجاوز سقف الطلب الواحد. تواصل مع الإدارة المالية.'
+  if (wallet.available < minimum) return `الرصيد المتاح أقل من الحد الأدنى للسحب (${money(minimum, wallet.currency)}).`
+  return null
 }
 
 type WithdrawalBody = {
@@ -197,7 +197,8 @@ function LiveWallet({ api, navigate }: LiveProps) {
       error = invalid
     }
   }
-  const restricted = isRestricted(wallet)
+  const blocker = withdrawalBlocker(wallet)
+  const restricted = blocker !== null
   const flow = useWithdrawalFlow(api, wallet, resource.reload)
   const metrics: {
     icon: ComponentProps<typeof RemainingIcon>['name']
@@ -396,8 +397,7 @@ function LiveWallet({ api, navigate }: LiveProps) {
               </div>
               {restricted && (
                 <p className="remaining-notice">
-                  Requests are unavailable while funds are below the minimum or a request is
-                  pending. The server makes the final eligibility and balance checks.
+                  {blocker}
                 </p>
               )}
             </section>
@@ -655,38 +655,23 @@ function useWithdrawalFlow(api: ApiClient, wallet: WalletSummary | null, reload:
     event.preventDefault()
     if (lock.current || intentRef.current || Date.now() < retryAt) return
     setError('')
-    if (!wallet || isRestricted(wallet)) {
-      setError(
-        'قد يمنع طلبٌ معلّق أو رصيدٌ غير كافٍ طلباً جديداً. انتظر تحديث المحفظة.',
-      )
+    const blocker = withdrawalBlocker(wallet)
+    if (!wallet || blocker) {
+      setError(blocker ?? 'لم تُحمّل بيانات المحفظة.')
       return
     }
     const text = amount.trim()
     const value = Number(text)
-    if (
-      !/^\d+(?:\.\d{1,2})?$/.test(text) ||
-      !Number.isFinite(value) ||
-      value < Math.max(1, wallet.min_withdrawal) ||
-      value > 100000 ||
-      value > wallet.available
-    ) {
-      setError(
-        `أدخل مبلغاً بخانتين عشريتين كحد أقصى، لا يقل عن ${money(Math.max(1, wallet.min_withdrawal), wallet.currency)} ولا يزيد عن الرصيد المتاح أو 100,000.`,
-      )
-      return
-    }
-    if (
-      !method ||
-      !Object.hasOwn(payoutMethods, method) ||
-      !account.trim() ||
-      account.trim().length > 255 ||
-      holder.trim().length > 255
-    ) {
-      setError(
-        'اختر طريقة مدعومة وأدخل حساب الدفع. يجب ألّا يتجاوز الحساب واسم صاحبه الاختياري 255 حرفاً.',
-      )
-      return
-    }
+    if (!/^\d+(?:\.\d{1,2})?$/.test(text) || !Number.isFinite(value))
+      return setError('أدخل مبلغاً رقمياً بخانتين عشريتين كحد أقصى.')
+    if (value < Math.max(1, wallet.min_withdrawal))
+      return setError(`الحد الأدنى للسحب ${money(Math.max(1, wallet.min_withdrawal), wallet.currency)}.`)
+    if (value > 100000) return setError(`يتجاوز المبلغ سقف الطلب (${money(100000, wallet.currency)}).`)
+    if (value > wallet.available) return setError(`يتجاوز المبلغ الرصيد المتاح (${money(wallet.available, wallet.currency)}).`)
+    if (!method || !Object.hasOwn(payoutMethods, method)) return setError('اختر طريقة دفع مدعومة.')
+    if (!account.trim()) return setError('أدخل حساب الدفع.')
+    if (account.trim().length > 255) return setError('يجب ألّا يتجاوز حساب الدفع 255 حرفاً.')
+    if (holder.trim().length > 255) return setError('يجب ألّا يتجاوز اسم صاحب الحساب 255 حرفاً.')
     // Freeze the exact numeric representation and nested key ordering for every replay.
     const body: WithdrawalBody = Object.freeze({
       amount: value,
@@ -775,7 +760,7 @@ function useWithdrawalFlow(api: ApiClient, wallet: WalletSummary | null, reload:
     const original = intentRef.current
     if (
       !original ||
-      isRestricted(wallet) ||
+      withdrawalBlocker(wallet) ||
       wallet?.currency !== original.currency ||
       (uncertainRef.current &&
         (!reconciled || Date.now() - original.created >= 24 * 60 * 60 * 1000))
@@ -806,9 +791,8 @@ function useWithdrawalFlow(api: ApiClient, wallet: WalletSummary | null, reload:
         setRetryAt(memory.retryAt)
       }
       setError(apiErrorMessage(failure))
-      // 409 includes in-flight / expiry as well as an existing pending request;
-      // without server exception text these cannot safely be distinguished.
-      if (uncertainRef.current || status === 0 || status === 409 || status >= 500) {
+      const pendingWithdrawal = failure instanceof ApiError && status === 409 && failure.code === 'withdrawal_pending'
+      if (uncertainRef.current || status === 0 || (status === 409 && !pendingWithdrawal) || status >= 500) {
         uncertainRef.current = true
         setUncertain(true)
         setReconciled(false)
@@ -831,7 +815,7 @@ function useWithdrawalFlow(api: ApiClient, wallet: WalletSummary | null, reload:
             )
           }
         }
-      } else if (status === 422 || status === 403 || status === 413) {
+      } else if (pendingWithdrawal || status === 422 || status === 403 || status === 413) {
         // A definitive pre-commit rejection allows corrected intent with a new key.
         // Never clear an earlier unknown outcome based solely on a later rejection.
         intentRef.current = null
