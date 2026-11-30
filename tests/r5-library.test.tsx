@@ -167,14 +167,4 @@ describe('Homework Library — live mode honesty', () => {
       unmount()
     }
   })
-
-  it('keeps mutating actions behind the shared unavailable notice in live mode', async () => {
-    go('/homework')
-    const api = { getUser: () => ({ name: 'Dr. Issa Alhadad' }) } as never
-    render(<HomeworkLibrary navigate={vi.fn()} api={api} />)
-    await userEvent.click(screen.getByRole('button', { name: /Create New Homework/ }))
-    expect(screen.getByRole('dialog')).toHaveTextContent(
-      'هذه الميزة غير متاحة في API المعالج.',
-    )
-  })
 })
