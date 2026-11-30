@@ -144,6 +144,8 @@ function DemoDashboard({ navigate }: DashboardProps) {
                             ? navigate('/homework')
                             : item.label === 'حالات الخطر'
                               ? navigate('/red-flags')
+                            : item.label === 'طلبات التحويل'
+                              ? navigate('/switch-requests')
                             : unavailable(item.label)
                 }
               >

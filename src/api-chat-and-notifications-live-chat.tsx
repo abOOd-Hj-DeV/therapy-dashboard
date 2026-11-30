@@ -17,6 +17,8 @@ type Conversation = {
   patient: { id: string; name: string | null }
   therapist: { id: string; name: string | null }
   status: 'active' | 'closed'
+  /** false once the patient is assigned to another therapist, even before the thread is closed */
+  can_send?: boolean
   unread_count: number
   last_message_at: string | null
 }
@@ -139,7 +141,9 @@ function ActorChats({
       offline={!online}
       onSearch={setQuery}
     >
-      <div className={`chat-layout live-chat-layout ${selected ? 'has-conversation' : 'no-conversation'}`}>
+      <div
+        className={`chat-layout live-chat-layout ${selected ? 'has-conversation' : 'no-conversation'}`}
+      >
         <section className="chat-list" aria-label="Conversations">
           <label className="chat-search">
             <DesignIcon name="part2-03-imgSearch.svg" />
@@ -185,14 +189,20 @@ function ActorChats({
                 <span className="conversation-copy">
                   <span>
                     <strong>{item.patient.name || 'Client'}</strong>
-                    <time>{formatTimestamp(item.last_message_at, api.getUser()?.timezone || 'UTC')}</time>
+                    <time>
+                      {formatTimestamp(item.last_message_at, api.getUser()?.timezone || 'UTC')}
+                    </time>
                   </span>
                   <span>
                     <small>
-                      {item.status === 'closed' ? 'محادثة مغلقة' : 'Conversation'}
+                      {item.status === 'closed' || item.can_send === false
+                        ? 'محادثة مغلقة'
+                        : 'Conversation'}
                     </small>
                     {item.unread_count > 0 && (
-                      <i aria-label={`${item.unread_count} رسائل غير مقروءة`}>{item.unread_count}</i>
+                      <i aria-label={`${item.unread_count} رسائل غير مقروءة`}>
+                        {item.unread_count}
+                      </i>
                     )}
                   </span>
                 </span>
@@ -279,9 +289,7 @@ function OwnedClients({
             {client.full_name || 'Client'}
           </button>
         ))}
-      {resource.data?.data.length === 0 && !resource.error && (
-        <p>لا يوجد عملاء مسندون حالياً.</p>
-      )}
+      {resource.data?.data.length === 0 && !resource.error && <p>لا يوجد عملاء مسندون حالياً.</p>}
       {resource.data && (
         <nav aria-label="صفحات العملاء المسندين">
           <button
@@ -347,7 +355,9 @@ function ChatThread({
   const [downloadBusy, setDownloadBusy] = useState(false)
   const downloadLock = useRef(false)
   const denied = resource.error?.status === 403 || resource.error?.status === 404
-  const closed = resource.data?.conversation?.status === 'closed'
+  const closed =
+    resource.data?.conversation?.status === 'closed' ||
+    resource.data?.conversation?.can_send === false
   const readOnly =
     closed || conflict || denied || !resource.data || (!!pendingRequest && resource.loading)
   const threadName = resource.data?.conversation?.patient.name || name
@@ -689,9 +699,7 @@ function ChatThread({
         />
         <input
           aria-label="Message"
-          placeholder={
-            closed ? 'هذه المحادثة للقراءة فقط' : 'اكتب رسالتك للعميل…'
-          }
+          placeholder={closed ? 'هذه المحادثة للقراءة فقط' : 'اكتب رسالتك للعميل…'}
           maxLength={4000}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}

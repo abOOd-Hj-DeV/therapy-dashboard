@@ -91,6 +91,7 @@ export const menu = [
   { label: 'المحتوى الإضافي', icon: 'dashboard-imgStars.svg' },
   { label: 'المحفظة', icon: 'dashboard-imgWallet.svg' },
   { label: 'حالات الخطر', icon: 'dashboard-imgStars.svg' },
+  { label: 'طلبات التحويل', icon: 'dashboard-imgSquareUserCheck.svg' },
 ]
 
 export const notifications = [

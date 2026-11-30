@@ -18,6 +18,7 @@ type WorkspaceProps = {
     | 'Wallet'
     | 'Additional Content'
     | 'RedFlags'
+    | 'SwitchRequests'
   navigate: (path: string) => void
   children: ReactNode
   offline?: boolean
@@ -34,6 +35,7 @@ const navigationIcons = [
   'part2-03-imgStars.svg',
   'part2-03-imgWallet.svg',
   'part2-03-imgStars.svg',
+  'part2-03-imgSquareUserCheck.svg',
 ]
 const mobileIcons = [
   'part2-06-imgHome.svg',
@@ -43,6 +45,7 @@ const mobileIcons = [
   'part2-06-imgStars.svg',
   'part2-06-imgWalletAlt.svg',
   'part2-06-imgStars.svg',
+  'part2-06-imgFrame2147234901.svg',
   'r4-chats-user-alt.svg',
 ]
 
@@ -135,6 +138,8 @@ export function Workspace({
     const route =
       label === 'حالات الخطر'
         ? '/red-flags'
+        : label === 'طلبات التحويل'
+        ? '/switch-requests'
         : label === 'لوحة التحكم'
         ? '/dashboard'
         : label === 'الرسائل'
@@ -162,6 +167,8 @@ export function Workspace({
   const activeLabel =
     active === 'RedFlags'
       ? 'حالات الخطر'
+      : active === 'SwitchRequests'
+      ? 'طلبات التحويل'
       : (
           {
             Dashboard: 'لوحة التحكم',
