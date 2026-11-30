@@ -141,7 +141,9 @@ function ActorChats({
       offline={!online}
       onSearch={setQuery}
     >
-      <div className={`chat-layout live-chat-layout ${selected ? 'has-conversation' : 'no-conversation'}`}>
+      <div
+        className={`chat-layout live-chat-layout ${selected ? 'has-conversation' : 'no-conversation'}`}
+      >
         <section className="chat-list" aria-label="Conversations">
           <label className="chat-search">
             <DesignIcon name="part2-03-imgSearch.svg" />
@@ -187,14 +189,20 @@ function ActorChats({
                 <span className="conversation-copy">
                   <span>
                     <strong>{item.patient.name || 'Client'}</strong>
-                    <time>{formatTimestamp(item.last_message_at, api.getUser()?.timezone || 'UTC')}</time>
+                    <time>
+                      {formatTimestamp(item.last_message_at, api.getUser()?.timezone || 'UTC')}
+                    </time>
                   </span>
                   <span>
                     <small>
-                      {item.status === 'closed' || item.can_send === false ? 'محادثة مغلقة' : 'Conversation'}
+                      {item.status === 'closed' || item.can_send === false
+                        ? 'محادثة مغلقة'
+                        : 'Conversation'}
                     </small>
                     {item.unread_count > 0 && (
-                      <i aria-label={`${item.unread_count} رسائل غير مقروءة`}>{item.unread_count}</i>
+                      <i aria-label={`${item.unread_count} رسائل غير مقروءة`}>
+                        {item.unread_count}
+                      </i>
                     )}
                   </span>
                 </span>
@@ -281,9 +289,7 @@ function OwnedClients({
             {client.full_name || 'Client'}
           </button>
         ))}
-      {resource.data?.data.length === 0 && !resource.error && (
-        <p>لا يوجد عملاء مسندون حالياً.</p>
-      )}
+      {resource.data?.data.length === 0 && !resource.error && <p>لا يوجد عملاء مسندون حالياً.</p>}
       {resource.data && (
         <nav aria-label="صفحات العملاء المسندين">
           <button
@@ -519,9 +525,7 @@ function ChatThread({
         if (failure instanceof ApiError && failure.fields.attachment)
           setError('تحقق من نوع المرفق وحجمه. يتحقق الخادم من محتوى الملفات.')
         else if (failure instanceof ApiError && failure.fields.content)
-          setError(
-            'تحقق من الرسالة. استخدم نصاً حتى 4,000 حرف أو مرفقاً مسموحاً.',
-          )
+          setError('تحقق من الرسالة. استخدم نصاً حتى 4,000 حرف أو مرفقاً مسموحاً.')
       }
     } finally {
       lifetime.current.controllers.delete(controller)
@@ -689,9 +693,7 @@ function ChatThread({
         />
         <input
           aria-label="Message"
-          placeholder={
-            closed ? 'هذه المحادثة للقراءة فقط' : 'اكتب رسالتك للعميل…'
-          }
+          placeholder={closed ? 'هذه المحادثة للقراءة فقط' : 'اكتب رسالتك للعميل…'}
           maxLength={4000}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}

@@ -532,7 +532,11 @@ describe('live Laravel chat integration', () => {
     fireEvent.change(screen.getByLabelText('مرفق رسالة'), {
       target: { files: [new File(['<svg/>'], 'unsafe.svg', { type: 'image/svg+xml' })] },
     })
-    expect(screen.getByText(/اختر صورة مسموحة \(حتى 5 م\.ب\) أو ملف صوت أو PDF\/نص\/Word \(حتى 10 م\.ب\)\. تحقق الخادم من الملفات هو المرجع النهائي\./)).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        /اختر صورة مسموحة \(حتى 5 م\.ب\) أو ملف صوت أو PDF\/نص\/Word \(حتى 10 م\.ب\)\. تحقق الخادم من الملفات هو المرجع النهائي\./,
+      ),
+    ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'إرسال الرسالة' })).toBeDisabled()
     const large = new File(['x'], 'large.png', { type: 'image/png' })
     Object.defineProperty(large, 'size', { value: 5 * 1024 * 1024 + 1 })
@@ -687,7 +691,10 @@ describe('live notification component for the shared Workspace', () => {
     })
     render(<LiveNotifications api={api} navigate={navigate} />)
     await screen.findByText('رسالة رعاية جديدة')
-    expect(screen.getByText('30 Sept 2026, 22:15')).toHaveAttribute('datetime', '2026-10-01T00:15:00+02:00')
+    expect(screen.getByText('30 Sept 2026, 22:15')).toHaveAttribute(
+      'datetime',
+      '2026-10-01T00:15:00+02:00',
+    )
     expect(screen.getByText('تحديث الحساب')).toBeInTheDocument()
     expect(screen.queryByText('Sensitive preview')).not.toBeInTheDocument()
     expect(screen.queryByText('Not trusted title')).not.toBeInTheDocument()
