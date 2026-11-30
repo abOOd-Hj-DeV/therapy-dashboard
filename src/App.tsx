@@ -18,6 +18,7 @@ import { HomeworkLibrary } from './HomeworkLibrary'
 import { HomeworkWizard } from './HomeworkWizard'
 import { CarePlanInsertion } from './CarePlanInsertion'
 import { RedFlags } from './RedFlags'
+import { SwitchRequests } from './SwitchRequests'
 import { hasKnownTherapistLifecycle, therapistLifecycle, therapistProfilePath, type TherapistProfileResponse } from './therapist-profile-review'
 
 export function App() {
@@ -169,6 +170,7 @@ export function App() {
   if (path === '/homework/create') return <HomeworkWizard navigate={navigate} api={client} />
   if (path === '/homework/insert') return <CarePlanInsertion navigate={navigate} api={client} />
   if (path === '/red-flags') return <RedFlags navigate={navigate} api={client} />
+  if (path === '/switch-requests') return <SwitchRequests navigate={navigate} api={client} />
   if (demo && path === '/clients') return <DemoClients navigate={navigate} />
   if (demo && path === '/clients/profile') return <DemoClientProfile navigate={navigate} />
   if (path === '/clients' && client) return <Clients api={client} navigate={navigate} />

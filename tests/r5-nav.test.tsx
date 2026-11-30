@@ -37,6 +37,7 @@ describe('r5 homework navigation wiring', () => {
       'المحتوى الإضافي',
       'المحفظة',
       'حالات الخطر',
+      'طلبات التحويل',
     ])
     renderShell()
     const sidebar = screen.getByRole('complementary', { name: 'التنقل الرئيسي' })
@@ -51,6 +52,7 @@ describe('r5 homework navigation wiring', () => {
       'المحتوى الإضافي',
       'المحفظة',
       'حالات الخطر',
+      'طلبات التحويل',
     ])
   })
 
