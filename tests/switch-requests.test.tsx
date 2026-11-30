@@ -19,7 +19,14 @@ const request = {
 function client(mutate: ReturnType<typeof vi.fn>) {
   let rows: unknown[] = [request]
   const user = { id: 'alternative-therapist' }
-  const get = vi.fn(async () => page(rows))
+  let single: (() => unknown) | undefined
+  const get = vi.fn(async (path: string) => {
+    if (!path.includes('?')) {
+      if (!single) throw new ApiError(404)
+      return single()
+    }
+    return page(rows)
+  })
   const api = {
     getUser: () => user,
     getSessionKey: () => 1,
@@ -30,6 +37,9 @@ function client(mutate: ReturnType<typeof vi.fn>) {
   return {
     api,
     get,
+    byId: (answer: () => unknown) => {
+      single = answer
+    },
     answered: () => {
       rows = []
     },
@@ -120,9 +130,61 @@ describe('alternative therapist switch requests', () => {
       )
     })
 
-    it('says an old notification is no longer pending and keeps the other requests usable', async () => {
+    it('opens a notified request that is outside the listed page by its id', async () => {
+      window.history.replaceState(null, '', `/switch-requests?request=${otherId}`)
+      const mutate = vi.fn(async () => ({}))
+      const { api, get, byId } = client(mutate)
+      get.mockImplementation(async (path: string) =>
+        path.includes('?')
+          ? { data: [request], pagination: { total: 250 } }
+          : { data: { ...other, awaiting_therapist: true } },
+      )
+      byId(() => undefined)
+      render(<SwitchRequests api={api} navigate={vi.fn()} />)
+
+      const card = await screen.findByRole('article', { current: true })
+      expect(within(card).getByRole('heading')).toHaveTextContent('مريض اصطناعي ثانٍ')
+      expect(get.mock.calls.map(([path]) => path)).toContain(
+        `/therapists/me/switch-requests/${otherId}`,
+      )
+      expect(screen.getAllByRole('article')).toHaveLength(2)
+      expect(screen.getByText(/يوجد 248 طلب آخر/)).toBeInTheDocument()
+
+      fireEvent.click(within(card).getByRole('button', { name: 'قبول استقبال المريض' }))
+      await screen.findByText(/بانتظار القرار النهائي من الإدارة/)
+      expect(mutate).toHaveBeenCalledWith(
+        `/therapists/me/switch-requests/${otherId}/decide`,
+        { action: 'accept' },
+        { idempotencyKey: `switch-${otherId}-accept` },
+      )
+    })
+
+    it('does not show a request the server refuses to this therapist', async () => {
       window.history.replaceState(null, '', `/switch-requests?request=${otherId}`)
       const { api } = client(vi.fn())
+      render(<SwitchRequests api={api} navigate={vi.fn()} />)
+
+      expect(await screen.findByText(/غير متاح لهذا الحساب/)).toBeInTheDocument()
+      expect(screen.getAllByRole('article')).toHaveLength(1)
+      expect(screen.queryByText('مريض اصطناعي ثانٍ')).not.toBeInTheDocument()
+    })
+
+    it('reports a failed lookup instead of calling the request closed', async () => {
+      window.history.replaceState(null, '', `/switch-requests?request=${otherId}`)
+      const { api, byId } = client(vi.fn())
+      byId(() => {
+        throw new ApiError(500)
+      })
+      render(<SwitchRequests api={api} navigate={vi.fn()} />)
+
+      expect(await screen.findByText(/تعذر فتح الطلب المشار إليه/)).toBeInTheDocument()
+      expect(screen.queryByText(/لم يعد بانتظار/)).not.toBeInTheDocument()
+    })
+
+    it('says an old notification is no longer pending and keeps the other requests usable', async () => {
+      window.history.replaceState(null, '', `/switch-requests?request=${otherId}`)
+      const { api, byId } = client(vi.fn())
+      byId(() => ({ data: { ...other, awaiting_therapist: false } }))
       render(<SwitchRequests api={api} navigate={vi.fn()} />)
 
       expect(await screen.findByText(/لم يعد بانتظار ردّك/)).toBeInTheDocument()

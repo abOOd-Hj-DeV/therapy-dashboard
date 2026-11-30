@@ -15,6 +15,14 @@ type SwitchRequest = {
 }
 type SwitchResponse = { data: SwitchRequest[]; pagination?: { total: number } }
 
+function singlePath(id: string): string | null {
+  try {
+    return `/therapists/me/switch-requests/${apiId(id)}`
+  } catch {
+    return null
+  }
+}
+
 /** Step 1 of a therapist switch: the requested (alternative) therapist answers.
  *  Accepting only hands the request to the administration; nothing is reassigned here. */
 export function SwitchRequests({
@@ -33,7 +41,19 @@ export function SwitchRequests({
   const loaded = resource.data?.data ?? []
   // A notification opens this page on one request; it is shown first and marked.
   const targetId = new URLSearchParams(window.location.search).get('request')
-  const target = targetId ? loaded.find((request) => request.id === targetId) : undefined
+  const listed = targetId ? loaded.find((request) => request.id === targetId) : undefined
+  // The list is one page; a notified request outside it is fetched by id. The
+  // server answers only for the therapist the request is addressed to.
+  const single = useApiResource<{ data: SwitchRequest & { awaiting_therapist?: boolean } }>(
+    api,
+    targetId && resource.data && !listed ? singlePath(targetId) : null,
+    { interval: 15_000 },
+  )
+  const fetched = single.data?.data
+  const target =
+    listed ??
+    (fetched?.id === targetId && fetched.awaiting_therapist === true ? fetched : undefined)
+  const targetFailed = !!single.error && single.error.status !== 404
   const requests = target ? [target, ...loaded.filter((request) => request !== target)] : loaded
   const targetCard = useRef<HTMLElement | null>(null)
   const targetShown = target?.id
@@ -42,7 +62,10 @@ export function SwitchRequests({
     targetCard.current?.scrollIntoView?.({ block: 'start' })
     targetCard.current?.focus()
   }, [targetShown])
-  const remaining = (resource.data?.pagination?.total ?? requests.length) - requests.length
+  const remaining =
+    (resource.data?.pagination?.total ?? loaded.length) -
+    loaded.length -
+    (target && !listed ? 1 : 0)
   const [submitting, setSubmitting] = useState<string | null>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [outcome, setOutcome] = useState('')
@@ -65,6 +88,7 @@ export function SwitchRequests({
           : 'تم تسجيل رفضك وأُغلق الطلب. بقي المريض مع معالجه الحالي.',
       )
       resource.reload()
+      single.reload()
     } catch (cause) {
       const conflict = cause instanceof ApiError && cause.status === 409
       setErrors((current) => ({
@@ -102,16 +126,35 @@ export function SwitchRequests({
             {outcome}
           </p>
         )}
-        {api && !resource.loading && !resource.error && requests.length === 0 && (
-          <p className="red-flags-empty">لا توجد طلبات تحويل بانتظار ردّك.</p>
-        )}
-        {api && targetId && !target && !resource.loading && !resource.error && !outcome && (
-          <p className="red-flags-demo-notice" role="status">
-            {remaining > 0
-              ? 'الطلب المفتوح من الإشعار ليس ضمن الطلبات المعروضة؛ سيظهر بعد الرد على ما قبله إن كان ما زال بانتظارك.'
-              : 'الطلب المفتوح من الإشعار لم يعد بانتظار ردّك: سبق الرد عليه أو أُغلق.'}
+        {api &&
+          !resource.loading &&
+          !resource.error &&
+          !single.loading &&
+          requests.length === 0 && (
+            <p className="red-flags-empty">لا توجد طلبات تحويل بانتظار ردّك.</p>
+          )}
+        {api && targetId && !target && targetFailed && (
+          <p className="red-flags-error" role="alert">
+            تعذر فتح الطلب المشار إليه في الإشعار.
+            <button type="button" onClick={single.reload}>
+              إعادة المحاولة
+            </button>
           </p>
         )}
+        {api &&
+          targetId &&
+          !target &&
+          !targetFailed &&
+          !resource.loading &&
+          !resource.error &&
+          !single.loading &&
+          !outcome && (
+            <p className="red-flags-demo-notice" role="status">
+              {fetched
+                ? 'الطلب المفتوح من الإشعار لم يعد بانتظار ردّك: سبق الرد عليه أو أُغلق.'
+                : 'الطلب المشار إليه في الإشعار غير متاح لهذا الحساب.'}
+            </p>
+          )}
         {remaining > 0 && (
           <p role="status">يوجد {remaining} طلب آخر يظهر بعد الرد على الطلبات المعروضة.</p>
         )}
