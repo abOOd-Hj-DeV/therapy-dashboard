@@ -22,7 +22,7 @@ describe('final Help phone shell', () => {
     expect(screen.getByPlaceholderText('ابحث...')).toBeDisabled()
     expect(screen.getByPlaceholderText('ابحث...')).toHaveAccessibleName('البحث غير متاح')
     const navigation = screen.getByRole('navigation', { name: 'تنقل الجوال' })
-    expect(within(navigation).getAllByRole('button')).toHaveLength(8)
+    expect(within(navigation).getAllByRole('button')).toHaveLength(9)
     expect(within(navigation).getByRole('button', { name: 'الملف الشخصي' })).toHaveAttribute('aria-current', 'page')
     await userEvent.click(within(navigation).getByRole('button', { name: 'المحفظة' }))
     expect(navigate).toHaveBeenCalledExactlyOnceWith('/wallet')
