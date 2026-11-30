@@ -663,7 +663,7 @@ describe('live notification component for the shared Workspace', () => {
     })
     render(<LiveNotifications api={api} navigate={navigate} />)
     await screen.findByText('رسالة رعاية جديدة')
-    expect(screen.getByText('30 Sept 2026, 22:15')).toHaveAttribute('datetime', '2026-10-01T00:15:00+02:00')
+    expect(screen.getByText('30\u200f/09\u200f/2026، 10:15 م')).toHaveAttribute('datetime', '2026-10-01T00:15:00+02:00')
     expect(screen.getByText('تحديث الحساب')).toBeInTheDocument()
     expect(screen.queryByText('Sensitive preview')).not.toBeInTheDocument()
     expect(screen.queryByText('Not trusted title')).not.toBeInTheDocument()
@@ -671,14 +671,14 @@ describe('live notification component for the shared Workspace', () => {
     expect(navigate).toHaveBeenCalledWith(`/chats?client=${patientA}`)
     const article = screen.getByText('رسالة رعاية جديدة').closest('article')!
     fireEvent.click(within(article).getByRole('button', { name: 'وضع كمقروء' }))
-    await screen.findByText('1 unread notifications')
+    await screen.findByText('إشعارات غير مقروءة: 1')
     expect(screen.getByText('رسالة رعاية جديدة')).toBeInTheDocument()
     expect(
       transport.mock.calls.some(([url]) =>
         String(url).includes(`/notifications/${notificationId}/read`),
       ),
     ).toBe(true)
-    fireEvent.click(screen.getByRole('button', { name: 'Mark all read' }))
+    fireEvent.click(screen.getByRole('button', { name: 'وضع الكل كمقروء' }))
     await waitFor(() =>
       expect(
         transport.mock.calls.some(([url]) => String(url).endsWith('/notifications/read-all')),

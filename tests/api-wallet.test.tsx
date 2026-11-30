@@ -61,7 +61,10 @@ function json(value: unknown, status = 200, headers: Record<string, string> = {}
 }
 type Handler = (init: RequestInit) => Response | Promise<Response>
 async function harness(
-  options: { wallet?: unknown; onWithdraw?: Handler; getStatus?: number; report?: unknown } = {},
+  options: {
+    wallet?: unknown; onWithdraw?: Handler; getStatus?: number; report?: unknown;
+    therapistName?: string; notifications?: unknown;
+  } = {},
 ) {
   let wallet = Object.hasOwn(options, 'wallet') ? options.wallet : summary()
   const transport = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
@@ -79,14 +82,16 @@ async function harness(
     }
     if (path.endsWith('/therapists/wallet')) return json(wallet, options.getStatus ?? 200)
     if (path.endsWith('/therapists/reports')) return json(options.report)
-    return json({
+    return json(options.notifications ?? {
       data: [],
       unread_count: 0,
       pagination: { current_page: 1, last_page: 1, total: 0 },
     })
   })
   const api = new ApiClient('https://wallet.example.test/api/v1', transport)
-  await api.establish(session())
+  const auth = session()
+  if (options.therapistName) auth.user.name = options.therapistName
+  await api.establish(auth)
   const navigate = vi.fn()
   const view = render(<Wallet api={api} navigate={navigate} />)
   const posts = () =>
@@ -126,7 +131,7 @@ function openAndFill(amount = '25.50', method = 'wise', holder = '') {
     })
 }
 function review() {
-  fireEvent.click(screen.getByRole('button', { name: 'Review request' }))
+  fireEvent.click(screen.getByRole('button', { name: 'مراجعة الطلب' }))
 }
 function confirm() {
   fireEvent.click(screen.getByRole('button', { name: 'تأكيد الطلب للمراجعة' }))
@@ -141,6 +146,68 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
+})
+
+function expectArabicWallet(container: HTMLElement) {
+  const labels = Array.from(container.querySelectorAll('[aria-label], [title], [placeholder], img[alt]'))
+    .flatMap((element) => ['aria-label', 'title', 'placeholder', 'alt'].map((name) => element.getAttribute(name)))
+    .join(' ')
+  const text = (container.textContent ?? '').replace(/\p{Nd}(?:[\p{Nd}.,]*\p{Nd})?\s+EUR\b/gu, '')
+  expect(`${text} ${labels}`).not.toMatch(/\p{Script=Latin}/u)
+}
+
+describe('live wallet Arabic UI', () => {
+  it('has no Latin UI text across tabs, wallet notifications, and withdrawal form and confirmation', async () => {
+    const { view } = await harness({
+      therapistName: 'معالج تجريبي',
+      wallet: summary({
+        recent_withdrawals: [withdrawal({ status: 'rejected', note: 'يرجى التحقق من الحساب.' })],
+      }),
+      report: {
+        period: { from: '2026-10-01', to: '2026-10-31' },
+        earnings: { currency: 'EUR', gross_completed_paid: 175, completed_paid_sessions: 7 },
+      },
+      notifications: {
+        data: [{ id: actor, data: { kind: 'session_reminder' }, read_at: null, created_at: '2026-10-01T12:00:00Z' }],
+        unread_count: 1,
+        pagination: { current_page: 1, last_page: 1, total: 1 },
+      },
+    })
+    await ready()
+    expect(screen.getByText('سكينة')).toBeInTheDocument()
+    expectArabicWallet(view.container)
+    fireEvent.click(screen.getByRole('button', { name: 'الإشعارات' }))
+    await screen.findByText('إشعارات غير مقروءة: 1')
+    expectArabicWallet(view.container)
+    fireEvent.click(screen.getByRole('button', { name: 'إغلاق الإشعارات' }))
+    const tabs = within(screen.getByRole('navigation', { name: 'أقسام المحفظة' }))
+    fireEvent.click(tabs.getByRole('button', { name: 'الأرباح' }))
+    await screen.findByText('175.00 EUR')
+    expectArabicWallet(view.container)
+    fireEvent.click(tabs.getByRole('button', { name: 'طلبات السحب' }))
+    expect(screen.getByText('مرفوض')).toBeInTheDocument()
+    expectArabicWallet(view.container)
+    fireEvent.click(tabs.getByRole('button', { name: 'نظرة عامة' }))
+    openAndFill()
+    expectArabicWallet(view.container)
+    fireEvent.click(screen.getByRole('button', { name: 'مراجعة الطلب' }))
+    expect(screen.getByRole('heading', { name: 'تأكيد طلب المراجعة اليدوية' })).toBeInTheDocument()
+    expectArabicWallet(view.container)
+    confirm()
+    await screen.findByText(/لا يمكن طلب السحب إذا كان الرصيد المتاح أقل من الحد الأدنى/)
+    expectArabicWallet(view.container)
+  })
+
+  it('has no Latin UI text in a wallet error or expired session', async () => {
+    const { api, view } = await harness({ therapistName: 'معالج تجريبي', getStatus: 503 })
+    expect(screen.getByText('جارٍ تحميل المحفظة…')).toBeInTheDocument()
+    expectArabicWallet(view.container)
+    await screen.findByRole('alert')
+    expectArabicWallet(view.container)
+    await act(() => api.clear())
+    expect(screen.getByRole('alert')).toHaveTextContent('انتهت جلستك')
+    expectArabicWallet(view.container)
+  })
 })
 
 describe('live wallet summary and history', () => {
@@ -220,8 +287,8 @@ describe('live wallet summary and history', () => {
       }),
     })
     await ready()
-    fireEvent.click(screen.getByRole('button', { name: 'Withdrawals' }))
-    const panel = within(screen.getByRole('region', { name: 'Wallet details' }))
+    fireEvent.click(screen.getByRole('button', { name: 'طلبات السحب' }))
+    const panel = within(screen.getByRole('region', { name: 'تفاصيل المحفظة' }))
     const [pending, approved, rejected, paid] = panel.getAllByRole('article')
     expect(within(pending).getByText('قيد المراجعة')).toBeInTheDocument()
     expect(within(pending).queryByText('مدفوع')).not.toBeInTheDocument()
@@ -260,7 +327,7 @@ describe('live earnings report', () => {
     })
     await ready()
     expect(transport.mock.calls.some(([url]) => String(url).endsWith('/therapists/reports'))).toBe(false)
-    fireEvent.click(screen.getByRole('button', { name: 'Earnings' }))
+    fireEvent.click(screen.getByRole('button', { name: 'الأرباح' }))
     const report = within(await screen.findByRole('region', { name: 'تقرير أرباح الجلسات' }))
     expect(await report.findByText(displayAmount)).toBeInTheDocument()
     expect(report.getByText('2026-10-01')).toBeInTheDocument()
@@ -279,7 +346,7 @@ describe('live earnings report', () => {
   ])('does not substitute a currency or a zero when report fields are absent', async (earnings) => {
     await harness({ report: { period: { from: '2026-10-01', to: '2026-10-31' }, earnings } })
     await ready()
-    fireEvent.click(screen.getByRole('button', { name: 'Earnings' }))
+    fireEvent.click(screen.getByRole('button', { name: 'الأرباح' }))
     const report = within(await screen.findByRole('region', { name: 'تقرير أرباح الجلسات' }))
     expect(await report.findByRole('alert')).toHaveTextContent('تعذّر تحميل تقرير الأرباح')
     expect(report.queryByRole('button', { name: 'إعادة تحميل التقرير' })).toBeEnabled()
@@ -411,7 +478,7 @@ describe('manual withdrawal request', () => {
     confirm()
     const retry = await screen.findByRole('button', { name: 'إعادة الطلب نفسه' })
     await waitFor(() => expect(retry).toBeEnabled())
-    expect(screen.queryByRole('button', { name: 'Edit request' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'تعديل الطلب' })).not.toBeInTheDocument()
     expect(screen.queryByLabelText('مبلغ السحب')).not.toBeInTheDocument()
     expect(screen.queryByText(/raw account secret/)).not.toBeInTheDocument()
     const first = h.posts()[0][1]
@@ -467,7 +534,7 @@ describe('manual withdrawal request', () => {
     await ready()
     expect(screen.queryByLabelText('مبلغ السحب')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'إعادة الطلب نفسه' })).toBeDisabled()
-    fireEvent.click(screen.getByRole('button', { name: 'Reconcile recent requests' }))
+    fireEvent.click(screen.getByRole('button', { name: 'التحقق من الطلبات الأخيرة' }))
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'إعادة الطلب نفسه' })).toBeEnabled(),
     )
@@ -486,10 +553,10 @@ describe('manual withdrawal request', () => {
     openAndFill()
     review()
     confirm()
-    await screen.findByText(/Outcome unknown/)
+    await screen.findByText(/نتيجة الطلب غير مؤكدة/)
     await act(() => h.api.establish(session()))
     await ready()
-    expect(screen.queryByText(/Outcome unknown/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/نتيجة الطلب غير مؤكدة/)).not.toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     openAndFill()
     expect(screen.getByLabelText('اسم صاحب الحساب (اختياري)')).toHaveValue('')
@@ -508,7 +575,7 @@ describe('manual withdrawal request', () => {
     await waitFor(() => expect(h.posts()).toHaveLength(2))
     await waitFor(() => expect(retry).toBeEnabled())
     expect(key(h.posts()[1][1])).toBe(key(h.posts()[0][1]))
-    expect(screen.queryByRole('button', { name: 'Edit request' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'تعديل الطلب' })).not.toBeInTheDocument()
     expect(screen.queryByText('sensitive conflict details')).not.toBeInTheDocument()
   })
   it('fails closed when reconciliation is unavailable after a server failure', async () => {
@@ -524,7 +591,7 @@ describe('manual withdrawal request', () => {
     confirm()
     await screen.findByText(/تعذّرت تسوية الطلبات الأخيرة\. أبقِ هذه الصفحة مفتوحة ولا تنشئ طلباً آخر\./)
     expect(screen.getByRole('button', { name: 'إعادة الطلب نفسه' })).toBeDisabled()
-    expect(screen.queryByRole('button', { name: 'Edit request' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'تعديل الطلب' })).not.toBeInTheDocument()
     expect(screen.queryByText('database password')).not.toBeInTheDocument()
     expect(h.posts()).toHaveLength(1)
   })
@@ -594,7 +661,7 @@ describe('manual withdrawal request', () => {
     fireEvent.click(screen.getByRole('button', { name: 'إغلاق الحوار' }))
     fireEvent.click(screen.getAllByRole('button', { name: 'بتّ طلب السحب' })[0])
     expect(screen.getByRole('button', { name: 'إعادة الطلب نفسه' })).toBeDisabled()
-    expect(screen.queryByRole('button', { name: 'Edit request' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'تعديل الطلب' })).not.toBeInTheDocument()
     expect(h.posts()).toHaveLength(1)
   })
   it('does not treat approved replay as paid and refetches the actual server status', async () => {
@@ -616,7 +683,7 @@ describe('manual withdrawal request', () => {
     confirm()
     await screen.findByText(/طلب السحب قيد المراجعة\. لم يُؤكَّد أي تحويل مالي\. تحقق من الطلبات الأخيرة لحالته الحالية\./)
     await ready()
-    fireEvent.click(screen.getByRole('button', { name: 'Withdrawals' }))
+    fireEvent.click(screen.getByRole('button', { name: 'طلبات السحب' }))
     expect(screen.getByText('معتمد')).toBeInTheDocument()
     expect(screen.queryByText('مدفوع')).not.toBeInTheDocument()
   })
@@ -679,7 +746,7 @@ describe('manual withdrawal request', () => {
     confirm()
     await screen.findByText('تحقق من المعلومات المُدخلة.')
     await ready()
-    expect(screen.getByRole('button', { name: 'Review request' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'مراجعة الطلب' })).toBeDisabled()
     expect(h.posts()).toHaveLength(1)
     expect(screen.queryByText(/طلب السحب قيد المراجعة\. لم يُؤكَّد أي تحويل مالي\. تحقق من الطلبات الأخيرة لحالته الحالية\./)).not.toBeInTheDocument()
     expect(screen.queryByText('Internal balance details')).not.toBeInTheDocument()
@@ -692,7 +759,7 @@ describe('manual withdrawal request', () => {
     openAndFill()
     review()
     confirm()
-    await screen.findByText('Your session has ended. Please sign in again.')
+    await screen.findByText('انتهت جلستك. يرجى تسجيل الدخول مجدداً.')
     expect(h.api.getUser()).toBeNull()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.queryByText(/طلب السحب قيد المراجعة\. لم يُؤكَّد أي تحويل مالي\. تحقق من الطلبات الأخيرة لحالته الحالية\./)).not.toBeInTheDocument()
@@ -707,7 +774,7 @@ describe('manual withdrawal request', () => {
     review()
     confirm()
     await screen.findByRole('button', { name: 'إعادة الطلب نفسه' })
-    expect(screen.queryByRole('button', { name: 'Edit request' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'تعديل الطلب' })).not.toBeInTheDocument()
     expect(screen.queryByText('Funds transferred!')).not.toBeInTheDocument()
     expect(screen.queryByText(/طلب السحب قيد المراجعة\. لم يُؤكَّد أي تحويل مالي\. تحقق من الطلبات الأخيرة لحالته الحالية\./)).not.toBeInTheDocument()
     expect(h.posts()).toHaveLength(1)
@@ -725,11 +792,11 @@ describe('manual withdrawal request', () => {
     const walletReads = () =>
       h.transport.mock.calls.filter(([url]) => String(url).endsWith('/therapists/wallet')).length
     expect(walletReads()).toBe(1)
-    expect(screen.getByRole('button', { name: 'Reconcile recent requests' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'التحقق من الطلبات الأخيرة' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'إعادة الطلب نفسه' })).toBeDisabled()
     await act(async () => vi.advanceTimersByTimeAsync(5100))
     await act(async () =>
-      fireEvent.click(screen.getByRole('button', { name: 'Reconcile recent requests' })),
+      fireEvent.click(screen.getByRole('button', { name: 'التحقق من الطلبات الأخيرة' })),
     )
     expect(walletReads()).toBeGreaterThan(1)
     expect(screen.getByRole('button', { name: 'إعادة الطلب نفسه' })).toBeEnabled()
@@ -751,7 +818,7 @@ describe('manual withdrawal request', () => {
     )
     await ready()
     expect(screen.getByRole('button', { name: 'إعادة الطلب نفسه' })).toBeDisabled()
-    expect(screen.queryByRole('button', { name: 'Edit request' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'تعديل الطلب' })).not.toBeInTheDocument()
     expect(h.posts()).toHaveLength(1)
   })
   it('retains the original explicit no-api demo preview flow', () => {

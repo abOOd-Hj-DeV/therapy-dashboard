@@ -7,10 +7,15 @@ import { RemainingIcon } from './RemainingUI'
 import { Modal } from './ui'
 
 const walletPath = '/therapists/wallet'
+const walletTabs = {
+  overview: 'نظرة عامة',
+  earnings: 'الأرباح',
+  withdrawals: 'طلبات السحب',
+} as const
 const payoutMethods = {
   bank_transfer: 'تحويل بنكي',
-  paypal: 'PayPal',
-  wise: 'Wise',
+  paypal: 'باي بال',
+  wise: 'وايز',
   other: 'أخرى (مراجعة يدوية)',
 } as const
 type PayoutMethod = keyof typeof payoutMethods
@@ -233,16 +238,16 @@ export function ApiWalletAndWithdrawalsLive({ api, navigate }: LiveProps) {
   return user ? (
     <LiveWallet key={api.getSessionKey()} api={api} navigate={navigate} />
   ) : (
-    <Workspace api={api} title="Dashboard" mobileTitle="Wallet" active="Wallet" navigate={navigate}>
+    <Workspace api={api} title="المحفظة" mobileTitle="المحفظة" active="Wallet" navigate={navigate}>
       <p className="remaining-error" role="alert">
-        Your session has ended. Please sign in again.
+        انتهت جلستك. يرجى تسجيل الدخول مجدداً.
       </p>
     </Workspace>
   )
 }
 function LiveWallet({ api, navigate }: LiveProps) {
   const resource = useApiResource<unknown>(api, walletPath)
-  const [tab, setTab] = useState<'overview' | 'earnings' | 'withdrawals'>('overview')
+  const [tab, setTab] = useState<keyof typeof walletTabs>('overview')
   let wallet: WalletSummary | null = null
   let error: unknown =
     resource.error || (!resource.loading && resource.data === null ? new ApiError(502) : null)
@@ -299,15 +304,15 @@ function LiveWallet({ api, navigate }: LiveProps) {
   return (
     <Workspace
       api={api}
-      title="Dashboard"
-      mobileTitle="Wallet"
+      title="المحفظة"
+      mobileTitle="المحفظة"
       active="Wallet"
       navigate={(path) => {
         if (flow.canLeave()) navigate(path)
       }}
     >
       <div className={`wallet-layout wallet-live wallet-${tab}`}>
-        <p className="wallet-phone-heading">Therapist Overview</p>
+        <p className="wallet-phone-heading">نظرة عامة على المحفظة</p>
         {resource.loading && <p role="status">جارٍ تحميل المحفظة…</p>}
         {!!error && (
           <p className="remaining-error" role="alert">
@@ -320,7 +325,7 @@ function LiveWallet({ api, navigate }: LiveProps) {
               <article className="wallet-total textured">
                 <div>
                   <header>
-                    <span>Overview</span>
+                    <span>نظرة عامة</span>
                     <h2>إجمالي صافي الأرباح</h2>
                   </header>
                   <div className="wallet-total-numbers">
@@ -367,8 +372,8 @@ function LiveWallet({ api, navigate }: LiveProps) {
                 ))}
               </div>
             </div>
-            <section className="wallet-panel" aria-label="Wallet details">
-              <nav className="wallet-tabs" aria-label="Wallet sections">
+            <section className="wallet-panel" aria-label="تفاصيل المحفظة">
+              <nav className="wallet-tabs" aria-label="أقسام المحفظة">
                 {(['overview', 'earnings', 'withdrawals'] as const).map((value) => (
                   <button
                     key={value}
@@ -377,7 +382,7 @@ function LiveWallet({ api, navigate }: LiveProps) {
                     onClick={() => setTab(value)}
                   >
                     <RemainingIcon name={`${value}${tab === value ? 'Active' : 'Idle'}`} />
-                    {value[0].toUpperCase() + value.slice(1)}
+                    {walletTabs[value]}
                   </button>
                 ))}
                 <button
@@ -413,7 +418,7 @@ function LiveWallet({ api, navigate }: LiveProps) {
                         <strong>{methodLabel(payoutField(item, 'method'))}</strong>
                         <small>
                           {maskAccount(payoutField(item, 'account'))} ·{' '}
-                          {formatTimestamp(item.created_at, api.getUser()?.timezone || 'UTC') || 'التاريخ غير متاح'}
+                          {formatTimestamp(item.created_at, api.getUser()?.timezone || 'UTC', 'ar-SY-u-nu-latn') || 'التاريخ غير متاح'}
                         </small>
                         {item.status === 'rejected' && item.note && (
                           <small>ملاحظة المراجعة: {item.note}</small>
@@ -449,15 +454,14 @@ function LiveWallet({ api, navigate }: LiveProps) {
               <div className="wallet-advisory">
                 <RemainingIcon name="withdrawalInfo" />
                 <p>
-                  Withdrawals are requests for manual finance review, not automatic transfers.
-                  Server minimum: {money(wallet.min_withdrawal, wallet.currency)}. No payout
-                  timetable is provided.
+                  تخضع طلبات السحب لمراجعة الفريق المالي ولا تُحوَّل الأموال تلقائياً.
+                  الحد الأدنى للسحب: {money(wallet.min_withdrawal, wallet.currency)}. لا يوجد موعد محدد للصرف.
                 </p>
               </div>
               {restricted && (
                 <p className="remaining-notice">
-                  Requests are unavailable while funds are below the minimum or a request is
-                  pending. The server makes the final eligibility and balance checks.
+                  لا يمكن طلب السحب إذا كان الرصيد المتاح أقل من الحد الأدنى أو كان هناك طلب قيد
+                  المراجعة. يتحقق النظام من الأهلية والرصيد قبل قبول الطلب.
                 </p>
               )}
             </section>
@@ -490,8 +494,8 @@ function LiveWallet({ api, navigate }: LiveProps) {
                   : 'الرصيد الحالي غير متاح.'}
               </p>
               <p>
-                This submits a request for manual finance review. No automatic transfer, guaranteed
-                payout time, Shamcash or Al-Haram connector is provided.
+                سيُرسل طلبك إلى الفريق المالي للمراجعة. لا يوجد تحويل تلقائي أو موعد صرف مضمون،
+                ولا ربط مباشر مع شام كاش أو الهرم.
               </p>
               {!flow.intent ? (
                 <>
@@ -537,20 +541,20 @@ function LiveWallet({ api, navigate }: LiveProps) {
                     onChange={(event) => flow.setHolder(event.target.value)}
                   />
                   <p>
-                    Provide only the payout destination, never a password or verification code.
-                    Minimum:{' '}
+                    أدخل وجهة الدفع فقط. لا تُدخل كلمة مرور أو رمز تحقق.
+                    الحد الأدنى:{' '}
                     {wallet
                       ? money(Math.max(1, wallet.min_withdrawal), wallet.currency)
-                      : 'unavailable'}
-                    . Maximum request: 100,000 in the server currency, subject to available balance.
-                    These are advisory checks; the server decides eligibility.
+                      : 'غير متاح'}.
+                    الحد الأقصى للطلب: 100,000 بعملة المحفظة، على ألا يتجاوز الرصيد المتاح.
+                    هذه الحدود إرشادية؛ يتحقق النظام من الأهلية قبل قبول الطلب.
                   </p>
                   <button
                     className="remaining-primary"
                     type="submit"
                     disabled={flow.busy || restricted || flow.waiting > 0}
                   >
-                    Review request
+                    مراجعة الطلب
                   </button>
                 </>
               ) : (
@@ -562,15 +566,14 @@ function LiveWallet({ api, navigate }: LiveProps) {
                     {maskAccount(flow.intent.body.payout_details.account)}
                   </p>
                   <p>
-                    Approval and payment are separate stages. Submission does not mean money has
-                    been transferred.
+                    اعتماد الطلب وصرف المبلغ مرحلتان منفصلتان. إرسال الطلب لا يعني تحويل الأموال.
                   </p>
                   {flow.uncertain && (
                     <p>
-                      Outcome unknown. Keep this page open. Reconcile recent requests before
-                      retrying; only the unchanged request with its original key can be retried. If
-                      unresolved or older than 24 hours, contact finance support before any new
-                      request.
+                      نتيجة الطلب غير مؤكدة. أبقِ هذه الصفحة مفتوحة وتحقّق من الطلبات الأخيرة قبل
+                      إعادة المحاولة. يمكنك إعادة إرسال الطلب نفسه فقط دون تعديل وبمفتاحه الأصلي.
+                      إذا بقيت النتيجة مجهولة أو مرّت 24 ساعة على الطلب، تواصل مع الدعم المالي قبل
+                      تقديم طلب جديد.
                     </p>
                   )}
                   {flow.uncertain && (
@@ -579,7 +582,7 @@ function LiveWallet({ api, navigate }: LiveProps) {
                       disabled={flow.busy || flow.waiting > 0}
                       onClick={() => void flow.reconcile()}
                     >
-                      Reconcile recent requests
+                      التحقق من الطلبات الأخيرة
                     </button>
                   )}
                   <button
@@ -606,7 +609,7 @@ function LiveWallet({ api, navigate }: LiveProps) {
                       disabled={flow.busy || flow.waiting > 0}
                       onClick={flow.edit}
                     >
-                      Edit request
+                      تعديل الطلب
                     </button>
                   )}
                 </>
@@ -617,7 +620,7 @@ function LiveWallet({ api, navigate }: LiveProps) {
                 </p>
               )}
               {flow.waiting && (
-                <p role="status">Please wait {flow.waiting} seconds before retrying.</p>
+                <p role="status">يرجى الانتظار قبل إعادة المحاولة. الثواني المتبقية: {flow.waiting}.</p>
               )}
             </form>
           </Modal>

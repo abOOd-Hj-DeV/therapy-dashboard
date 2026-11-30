@@ -111,7 +111,7 @@ describe('chat visual repair contracts', () => {
     expect(title.closest('.notification-title')?.querySelector('time')).not.toBeNull()
     expect(row.querySelector('.notification-kind-icon img')).not.toBeNull()
     expect(row.querySelector('.notification-unread-dot') !== null).toBe(!read)
-    expect(within(row).getByRole('button', { name: read ? 'Read' : 'وضع كمقروء' }).closest('.notification-actions')).not.toBeNull()
+    expect(within(row).getByRole('button', { name: read ? 'مقروء' : 'وضع كمقروء' }).closest('.notification-actions')).not.toBeNull()
     expect(container.querySelector('a[href="https://evil.test"]')).toBeNull()
     expect(screen.queryByText('Private preview')).not.toBeInTheDocument()
     expect(screen.queryByText('Do not expose stored title')).not.toBeInTheDocument()
