@@ -19,8 +19,9 @@ type SwitchResponse = { data: SwitchRequest[]; pagination?: { total: number } }
  *  Accepting only hands the request to the administration; nothing is reassigned here. */
 export function SwitchRequests({ api, navigate }: { api?: ApiClient; navigate: (path: string) => void }) {
   const timezone = api?.getUser()?.timezone || 'Asia/Damascus'
-  const resource = useApiResource<SwitchResponse>(api, '/therapists/me/switch-requests', { interval: 15_000 })
+  const resource = useApiResource<SwitchResponse>(api, '/therapists/me/switch-requests?per_page=100', { interval: 15_000 })
   const requests = resource.data?.data ?? []
+  const remaining = (resource.data?.pagination?.total ?? requests.length) - requests.length
   const [submitting, setSubmitting] = useState<string | null>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [outcome, setOutcome] = useState('')
@@ -70,6 +71,9 @@ export function SwitchRequests({ api, navigate }: { api?: ApiClient; navigate: (
         {outcome && <p className="red-flags-success" role="status">{outcome}</p>}
         {api && !resource.loading && !resource.error && requests.length === 0 && (
           <p className="red-flags-empty">لا توجد طلبات تحويل بانتظار ردّك.</p>
+        )}
+        {remaining > 0 && (
+          <p role="status">يوجد {remaining} طلب آخر يظهر بعد الرد على الطلبات المعروضة.</p>
         )}
         {requests.map((request) => (
           <article className="red-flag-card" key={request.id} aria-label={`طلب تحويل ${request.patient_name ?? ''}`}>
