@@ -4,6 +4,7 @@ import { ApiClient } from './api'
 import { DesignIcon, Workspace } from './Workspace'
 import { DeleteTemplateDialog } from './DeleteTemplateDialog'
 import { Modal } from './ui'
+import { useCareResource, type CareContent } from './api-sessions-and-clinical-support'
 
 type HomeworkLibraryProps = { navigate: (path: string) => void; api?: ApiClient }
 type LibraryVariant = 'empty' | 'list' | 'published' | 'preview' | 'no-patients'
@@ -81,6 +82,93 @@ const instructions =
   'اختر نشاطاً صغيراً واحداً — لا يتجاوز 10 دقائق — وقم به دون انتظار الحماس. ثم سجّل ما فعلته وكيف شعرت قبله وبعده.'
 
 export function HomeworkLibrary({ navigate, api }: HomeworkLibraryProps) {
+  return api ? (
+    <LiveHomeworkLibrary navigate={navigate} api={api} />
+  ) : (
+    <DesignHomeworkLibrary navigate={navigate} />
+  )
+}
+
+const liveTypeLabels: Record<CareContent['content_type'], string> = {
+  text: 'نص',
+  video: 'فيديو',
+  link: 'رابط',
+}
+
+// The therapist API creates content from a client's clinical record (an initial
+// patient is required), so this entry lists the server library read-only and
+// routes creation to that working flow instead of claiming it is unsupported.
+function LiveHomeworkLibrary({ navigate, api }: { navigate: (path: string) => void; api: ApiClient }) {
+  const library = useCareResource<CareContent[]>(api, '/therapists/content?per_page=100', 'content')
+  const items = library.data ?? []
+  return (
+    <Workspace
+      title={
+        <>
+          <span className="r5-hw-crumb">المحتوى الإضافي / </span>
+          مكتبة الواجبات
+        </>
+      }
+      mobileTitle="مكتبة سكينة"
+      active="Additional Content"
+      navigate={navigate}
+      api={api}
+    >
+      <div className="r5-homework r5-variant-list">
+        <header className="r5-hw-header">
+          <h2>مكتبة الواجبات</h2>
+          <p>المحتوى الذي أنشأته وأسندته لعملائك. الإنشاء والإسناد يتمّان من السجل السريري للعميل.</p>
+        </header>
+        {library.error ? (
+          <section className="r5-hw-empty" aria-label="تعذّر تحميل المكتبة">
+            <h3 role="alert">تعذّر تحميل المحتوى</h3>
+            <p>لم نتمكن من قراءة مكتبتك من الخادم. هذا ليس دليلاً على أنها فارغة.</p>
+            <button type="button" className="r5-hw-cta" onClick={library.reload}>
+              إعادة المحاولة
+            </button>
+          </section>
+        ) : !library.data ? (
+          <p className="r5-hw-empty-result" role="status">
+            جارٍ تحميل المحتوى…
+          </p>
+        ) : items.length ? (
+          <section className="r5-hw-list" aria-label="محتوى المعالج">
+            {items.map((item) => {
+              const count = item.assigned_patients?.length ?? 0
+              return (
+                <div key={item.id} className="r5-hw-row">
+                  <span className="r5-hw-row-main">
+                    <span className="r5-hw-row-title">{item.title}</span>
+                    <span className="r5-hw-chip r5-hw-chip-type">{liveTypeLabels[item.content_type]}</span>
+                  </span>
+                  <span className="r5-hw-row-meta">
+                    <span className="r5-hw-row-detail">
+                      <DesignIcon name="dashboard-imgSquareUserCheck.svg" />
+                      {count === 0 ? 'غير مُسند' : `مُسند إلى ${count}`}
+                    </span>
+                  </span>
+                </div>
+              )
+            })}
+          </section>
+        ) : (
+          <section className="r5-hw-empty" aria-label="مكتبة فارغة">
+            <h3>لا يوجد محتوى بعد</h3>
+            <p>أنشئ أول واجب من السجل السريري لأحد عملائك ليظهر هنا.</p>
+          </section>
+        )}
+        {!library.error && (
+          <button type="button" className="r5-hw-cta" onClick={() => navigate('/clients')}>
+            <PlusIcon /> إنشاء واجب من سجل عميل
+          </button>
+        )}
+      </div>
+    </Workspace>
+  )
+}
+
+function DesignHomeworkLibrary({ navigate }: { navigate: (path: string) => void }) {
+  const api = undefined as ApiClient | undefined
   const requested = new URLSearchParams(window.location.search).get('state')
   const normalized = requested === 'published-success' ? 'published' : requested
   const demo = isDemoMode()
