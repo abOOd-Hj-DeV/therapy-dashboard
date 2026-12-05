@@ -17,6 +17,7 @@ import {
   useCareResource,
   type CareClient,
   type CareContent,
+  type CareResource,
   type CareSession,
 } from './api-sessions-and-clinical-support'
 
@@ -64,11 +65,182 @@ type ModulesRead = {
   has_active_subscription: boolean
   programs: { id: string; name: string; modules: CareModule[] }[]
 }
-type Recommendation = {
+type TherapeuticCategory = {
+  id: string
+  key: string
+  name_ar: string
+  name_en?: string | null
+}
+type LifecyclePackage = {
+  id: string
+  name: string
+  number_of_sessions?: number | null
+  duration_days?: number | null
+  price?: string | null
+}
+type LifecycleProgram = { id: string; name: string }
+type RecommendationStatus =
+  | 'pending'
+  | 'accepted'
+  | 'rejected'
+  | 'alternative_selected'
+  | 'superseded'
+  | 'expired'
+type CareRecommendation = {
+  id: string | null
   note: string | null
-  revision: number
-  package: { id: string; name: string } | null
-  program: { id: string; name: string } | null
+  revision?: number | null
+  status?: RecommendationStatus | null
+  decision_reason?: string | null
+  package: LifecyclePackage | null
+  selected_package?: LifecyclePackage | null
+  program: LifecycleProgram | null
+}
+type CareContextRead = {
+  patient_id?: string
+  diagnosis: {
+    id: string
+    status?: string
+    severity_text: string | null
+    note?: string | null
+    created_at: string | null
+    category?: TherapeuticCategory | null
+    therapeutic_category?: TherapeuticCategory | null
+  } | null
+  recommendation: CareRecommendation | null
+  enrollment: {
+    id: string
+    status: string
+    sessions_total: number | null
+    sessions_used: number | null
+    sessions_remaining: number | null
+    completed_at: string | null
+    package: LifecyclePackage | null
+    program: LifecycleProgram | null
+  } | null
+  subscription: {
+    verification_status: string | null
+    start_date: string | null
+    end_date: string | null
+  } | null
+  progress: {
+    status?: string | null
+    completed_modules?: number | null
+    total_modules?: number | null
+    required_completed?: number | null
+    required_total?: number | null
+    percent?: number | null
+    completion_percentage?: number | null
+  } | null
+}
+type PackageOption = {
+  id: string
+  name: string
+  program_id?: string
+  program_name?: string
+  program?: LifecycleProgram | null
+  number_of_sessions: number
+  duration_days: number
+  price: string
+  therapeutic_category_id?: string | null
+  category?: TherapeuticCategory | null
+  therapeutic_category?: TherapeuticCategory | null
+}
+type PackageProgramGroup = {
+  id?: string
+  program_id?: string
+  name?: string
+  program_name?: string
+  program?: LifecycleProgram | null
+  therapeutic_category_id?: string | null
+  category?: TherapeuticCategory | null
+  therapeutic_category?: TherapeuticCategory | null
+  packages?: PackageOption[]
+}
+type PackageOptionsRead = {
+  programs?: PackageProgramGroup[]
+  categories?: TherapeuticCategory[]
+  data?:
+    | PackageProgramGroup[]
+    | PackageOption[]
+    | { programs?: PackageProgramGroup[]; categories?: TherapeuticCategory[] }
+}
+type ResolvedPackageOption = PackageOption & {
+  program_id: string
+  program_name: string
+  categoryId: string | null
+  category: TherapeuticCategory | null
+}
+
+function entityCategory(value: {
+  category?: TherapeuticCategory | null
+  therapeutic_category?: TherapeuticCategory | null
+} | null | undefined) {
+  return value?.category ?? value?.therapeutic_category ?? null
+}
+
+function packageGroups(data: PackageOptionsRead | null): PackageProgramGroup[] {
+  const nested = Array.isArray(data?.data) ? data.data : data?.data?.programs
+  const rows = data?.programs ?? nested ?? []
+  if (!rows.length) return []
+  if ((rows as PackageProgramGroup[]).some((row) => Array.isArray(row.packages)))
+    return rows as PackageProgramGroup[]
+  const grouped = new Map<string, PackageProgramGroup>()
+  for (const option of rows as PackageOption[]) {
+    const programId = option.program_id || 'unknown-program'
+    const current = grouped.get(programId) ?? {
+      program_id: programId,
+      program_name: option.program_name,
+      therapeutic_category_id: option.therapeutic_category_id,
+      therapeutic_category: entityCategory(option),
+      packages: [],
+    }
+    current.packages?.push(option)
+    grouped.set(programId, current)
+  }
+  return [...grouped.values()]
+}
+
+function resolvePackageOptions(data: PackageOptionsRead | null): ResolvedPackageOption[] {
+  return packageGroups(data).flatMap((group) => {
+    const groupProgramId = group.program_id ?? group.id ?? group.program?.id ?? ''
+    const groupProgramName =
+      group.program_name ?? group.name ?? group.program?.name ?? 'برنامج غير مسمى'
+    const groupCategory = entityCategory(group)
+    const groupCategoryId = groupCategory?.id ?? group.therapeutic_category_id ?? null
+    return (group.packages ?? []).map((option) => {
+      const category = entityCategory(option) ?? groupCategory
+      return {
+        ...option,
+        program_id: option.program_id || option.program?.id || groupProgramId,
+        program_name: option.program_name || option.program?.name || groupProgramName,
+        category,
+        categoryId: category?.id ?? option.therapeutic_category_id ?? groupCategoryId,
+      }
+    })
+  })
+}
+
+function packageLabel(item: LifecyclePackage | ResolvedPackageOption) {
+  const sessions =
+    item.number_of_sessions === 0
+      ? 'program only'
+      : item.number_of_sessions != null
+        ? `${item.number_of_sessions} sessions`
+        : 'sessions unavailable'
+  return `${item.name} · ${sessions}`
+}
+
+function RecommendationStatusText({ recommendation }: { recommendation: CareRecommendation }) {
+  const labels: Record<RecommendationStatus, string> = {
+    pending: 'بانتظار قرار المريض',
+    accepted: 'قبل المريض الباقة المرشحة',
+    rejected: 'رفض المريض الباقة المرشحة ولم يختر بديلاً',
+    alternative_selected: 'اختار المريض باقة بديلة لنفس البرنامج',
+    superseded: 'استُبدلت بتوصية أحدث',
+    expired: 'منتهية الصلاحية',
+  }
+  return <>{recommendation.status ? labels[recommendation.status] : 'توصية legacy للقراءة فقط'}</>
 }
 function validId(value: string | null) {
   if (!value) return null
@@ -96,6 +268,12 @@ export function LiveCareRecord({ api, navigate }: Props) {
   const owned = !session || session.therapist_id === api.getUser()?.id
   const patientId = sessionId ? validId(session?.patient_id ?? null) : directClientId
   const client = clients.data?.find((item) => item.id === patientId)
+  const careContext = useCareResource<CareContextRead>(
+    api,
+    patientId && client?.status === 'active'
+      ? `/therapists/clients/${apiId(patientId)}/care-context`
+      : null,
+  )
   const timezone = api.getUser()?.timezone || 'UTC'
   const [tab, setTab] = useState(rawSessionId ? 'before' : 'record')
   const ready =
@@ -166,9 +344,11 @@ export function LiveCareRecord({ api, navigate }: Props) {
               session={session}
               ready={ready}
               currentClient={client?.status === 'active'}
+              careContext={careContext}
               refresh={() => {
                 sessions.reload()
                 clients.reload()
+                careContext.reload()
               }}
             />
           )}
@@ -182,6 +362,7 @@ export function LiveCareRecord({ api, navigate }: Props) {
               ready={ready}
               tab={tab}
               navigate={navigate}
+              careContext={careContext}
               refreshClients={clients.reload}
             />
           ) : (
@@ -234,12 +415,14 @@ function SessionEditor({
   session,
   ready,
   currentClient,
+  careContext,
   refresh,
 }: {
   api: ApiClient
   session: CareSession
   ready: boolean
   currentClient: boolean
+  careContext: CareResource<CareContextRead>
   refresh: () => void
 }) {
   const mutation = useCareMutation(api, refresh)
@@ -526,7 +709,14 @@ function SessionEditor({
       )}
       <MutationStatus mutation={mutation} refreshed={ready} />
       {session.status === 'completed' && currentClient && (
-        <RecommendationEditor key={session.id} api={api} sessionId={session.id} ready={ready} />
+        <RecommendationEditor
+          key={session.id}
+          api={api}
+          session={session}
+          ready={ready}
+          careContext={careContext}
+          refresh={refresh}
+        />
       )}
       {decision && (
         <Modal
@@ -559,117 +749,425 @@ function SessionEditor({
   )
 }
 
+function RecommendationDetails({ recommendation }: { recommendation: CareRecommendation }) {
+  const selectedAlternative =
+    recommendation.selected_package && recommendation.selected_package.id !== recommendation.package?.id
+  return (
+    <div className="previous-note care-recommendation-summary">
+      <span>
+        <strong>
+          <RecommendationStatusText recommendation={recommendation} />
+          {recommendation.revision != null && ` · Revision ${recommendation.revision}`}
+        </strong>
+        {recommendation.note && <p>{recommendation.note}</p>}
+        {recommendation.program && <p>Program: {recommendation.program.name}</p>}
+        {recommendation.package && <p>Recommended package: {packageLabel(recommendation.package)}</p>}
+        {recommendation.selected_package && (
+          <p>
+            {selectedAlternative ? 'Patient selected alternative: ' : 'Patient selected package: '}
+            {packageLabel(recommendation.selected_package)}
+          </p>
+        )}
+        {recommendation.decision_reason && <p>Patient decision reason: {recommendation.decision_reason}</p>}
+      </span>
+    </div>
+  )
+}
+
 function RecommendationEditor({
   api,
-  sessionId,
+  session,
   ready,
+  careContext,
+  refresh,
 }: {
   api: ApiClient
-  sessionId: string
+  session: CareSession
   ready: boolean
+  careContext: CareResource<CareContextRead>
+  refresh: () => void
 }) {
-  const resource = useCareResource<{ recommendation: Recommendation | null }>(
-    api,
-    `/sessions/${apiId(sessionId)}/recommendation`,
-  )
-  const mutation = useCareMutation(api, resource.reload)
+  const context = careContext.data
+  const current = context?.recommendation ?? null
+  const diagnosisCategory = entityCategory(context?.diagnosis)
+  const fixedCategoryId = diagnosisCategory?.id ?? null
   const [editing, setEditing] = useState(false)
-  const [requestEdit, setRequestEdit] = useState(false)
+  const [categoryId, setCategoryId] = useState('')
+  const [categoryChoices, setCategoryChoices] = useState<TherapeuticCategory[]>([])
+  const [packageId, setPackageId] = useState('')
+  const [severityText, setSeverityText] = useState('')
+  const [diagnosisNote, setDiagnosisNote] = useState('')
   const [note, setNote] = useState('')
-  const [preserve, setPreserve] = useState(true)
-  const current = resource.data?.recommendation
-  const loaded = !!resource.data && !resource.loading && !resource.error
+  const [formError, setFormError] = useState('')
+  const activeCategoryId = fixedCategoryId ?? categoryId
+  const safeCategoryId = validId(activeCategoryId)
+  const optionsPath = !editing
+    ? null
+    : safeCategoryId
+      ? `/therapists/package-options?therapeutic_category_id=${safeCategoryId}`
+      : '/therapists/package-options'
+  const packageOptions = useCareResource<PackageOptionsRead>(api, optionsPath)
+  const mutation = useCareMutation(api, () => {
+    careContext.reload()
+    refresh()
+  })
+
   useEffect(() => {
-    if (requestEdit && loaded) {
-      setNote(current?.note || '')
-      setPreserve(true)
-      setEditing(true)
-      setRequestEdit(false)
-    }
-  }, [requestEdit, loaded, current])
+    if (!diagnosisCategory) return
+    setCategoryChoices((current) =>
+      current.some((item) => item.id === diagnosisCategory.id)
+        ? current
+        : [...current, diagnosisCategory],
+    )
+  }, [diagnosisCategory])
+
+  useEffect(() => {
+    if (!packageOptions.data) return
+    const nestedCategories = Array.isArray(packageOptions.data.data)
+      ? []
+      : (packageOptions.data.data?.categories ?? [])
+    const discovered = [
+      ...(packageOptions.data.categories ?? []),
+      ...nestedCategories,
+      ...resolvePackageOptions(packageOptions.data)
+        .map((option) => option.category)
+        .filter((item): item is TherapeuticCategory => !!item),
+    ]
+    if (!discovered.length) return
+    setCategoryChoices((current) => {
+      const merged = [...current]
+      let changed = false
+      for (const item of discovered) {
+        if (!merged.some((existing) => existing.id === item.id)) {
+          merged.push(item)
+          changed = true
+        }
+      }
+      return changed ? merged : current
+    })
+  }, [packageOptions.data])
+
+  const contextReady = !!context && !careContext.loading && !careContext.error
+  const eligible = session.status === 'completed' && session.is_initial
+  const canCompose = ready && contextReady && eligible && !mutation.disabled
+  const categoryOptions = fixedCategoryId && diagnosisCategory ? [diagnosisCategory] : categoryChoices
+  const selectedCategory = categoryOptions.find((category) => category.id === safeCategoryId) ?? null
+  const resolvedOptions = resolvePackageOptions(packageOptions.data).map((option) =>
+    safeCategoryId && !option.categoryId
+      ? { ...option, categoryId: safeCategoryId, category: option.category ?? selectedCategory }
+      : option,
+  )
+  const selectableOptions = safeCategoryId
+    ? resolvedOptions.filter((option) => option.categoryId === safeCategoryId)
+    : []
+  const chosenPackage = selectableOptions.find((option) => option.id === packageId) ?? null
+
+  function startEditing() {
+    setSeverityText(context?.diagnosis?.severity_text ?? '')
+    setDiagnosisNote(context?.diagnosis?.note ?? '')
+    setNote(current?.note ?? '')
+    setCategoryId(fixedCategoryId ?? '')
+    setPackageId(current?.package?.id ?? '')
+    setFormError('')
+    setEditing(true)
+  }
+
+  function changeCategory(value: string) {
+    setCategoryId(value)
+    setPackageId('')
+    setFormError('')
+  }
+
   async function save(event: FormEvent) {
     event.preventDefault()
-    if (!ready || !loaded || mutation.disabled || !note.trim()) return
+    if (!canCompose || !safeCategoryId) return
+    const selectedPackage = selectableOptions.find((option) => option.id === packageId)
+    if (!selectedPackage) {
+      setFormError('اختر باقة منشورة من نفس وسم التشخيص قبل الحفظ.')
+      return
+    }
+    if (selectedPackage.categoryId !== safeCategoryId) {
+      setFormError('لا يمكن اختيار باقة من وسم علاجي مختلف.')
+      return
+    }
+    setFormError('')
     await mutation.run(
-      `/sessions/${apiId(sessionId)}/recommendation`,
+      `/sessions/${apiId(session.id)}/recommendation`,
       {
-        note: note.trim(),
-        package_id: preserve ? (current?.package?.id ?? null) : null,
-        program_id: preserve ? (current?.program?.id ?? null) : null,
+        diagnosis: {
+          therapeutic_category_id: safeCategoryId,
+          severity_text: severityText.trim() || null,
+          note: diagnosisNote.trim() || null,
+        },
+        package_id: selectedPackage.id,
+        note: note.trim() || null,
       },
       {
-        method: 'PUT',
-        success: 'حُفظت التوصية المرئية للمريض.',
+        method: 'POST',
+        success: 'حُفظت توصية البرنامج والباقة على الخادم.',
         onSuccess: () => setEditing(false),
       },
     )
   }
+
   return (
-    <div className="outcome-card">
-      <h3>توصية الجلسة المكتملة</h3>
+    <div className="outcome-card care-recommendation-editor">
+      <h3>توصية ما بعد الجلسة الأولى</h3>
       <p>
-        Patient-visible continuity note (not a supervisor alert). Saving replaces the
-        recommendation. Existing package/program selections are preserved unless explicitly cleared;
-        selecting new packages/programs is not offered here.
+        الترشيح العلاجي يربط التشخيص بباقة published من نفس الوسم والبرنامج. الخادم هو المرجع
+        النهائي للتحقق؛ لا تعرض هذه الواجهة خيارات cross-tag.
       </p>
-      <ResourceStatus resource={resource} label="recommendation" />
-      {loaded && (
+      <ResourceStatus resource={careContext} label="care context" />
+      {contextReady && (
         <>
-          {current ? (
+          {context.diagnosis ? (
             <div className="previous-note">
               <span>
-                <strong>Revision {current.revision}</strong>
-                <p>{current.note || 'لا توجد ملاحظة.'}</p>
-                {current.package && <p>Package: {current.package.name}</p>}
-                {current.program && <p>Program: {current.program.name}</p>}
+                <strong>
+                  Diagnosis: {entityCategory(context.diagnosis)?.name_ar || 'وسم غير متاح'}
+                </strong>
+                <p>
+                  Severity: {context.diagnosis.severity_text || 'غير مسجل'} ·{' '}
+                  {formatTimestamp(context.diagnosis.created_at, api.getUser()?.timezone || 'UTC') ||
+                    'التاريخ غير متاح'}
+                </p>
               </span>
             </div>
           ) : (
-            <p>لا توجد توصية محفوظة.</p>
+            <p>لا توجد diagnosis active بعد؛ سيسجل هذا النموذج أول diagnosis مع الترشيح.</p>
           )}
-          <button
-            className="soft-button"
-            disabled={!ready || mutation.disabled || requestEdit}
-            onClick={() => {
-              // Refetch before editing to avoid starting from an old replacement document.
-              resource.reload()
-              setRequestEdit(true)
-            }}
-          >
-            Edit recommendation
-          </button>
+          {current ? (
+            <RecommendationDetails recommendation={current} />
+          ) : (
+            <p>لا توجد توصية حالية.</p>
+          )}
+          {!eligible && (
+            <p>إنشاء أو استبدال التوصية العلاجية متاح بعد الجلسة الأولى المكتملة فقط.</p>
+          )}
+          {eligible && (
+            <button
+              className="soft-button"
+              disabled={!canCompose || editing}
+              onClick={startEditing}
+            >
+              {current ? 'Edit recommendation' : 'Create recommendation'}
+            </button>
+          )}
         </>
       )}
       {editing && (
         <form className="part2-form" onSubmit={(event) => void save(event)}>
+          <ResourceStatus resource={packageOptions} label="package options" />
+          {!fixedCategoryId && (
+            <label>
+              Diagnosis tag
+              <select
+                aria-label="Diagnosis tag"
+                required
+                value={categoryId}
+                onChange={(event) => changeCategory(event.target.value)}
+              >
+                <option value="">اختر الوسم العلاجي</option>
+                {categoryOptions.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name_ar} ({category.key})
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {fixedCategoryId && diagnosisCategory && (
+            <p>
+              Diagnosis tag: {diagnosisCategory.name_ar} ({diagnosisCategory.key})
+            </p>
+          )}
+          {!fixedCategoryId &&
+            !packageOptions.loading &&
+            !packageOptions.error &&
+            categoryChoices.length === 0 && (
+              <p role="alert">
+                لم يرجع package-options أي category metadata؛ لا يمكن تسجيل diagnosis بأمان.
+              </p>
+            )}
           <label>
-            Continuity note
+            Severity text
+            <input
+              aria-label="Severity text"
+              maxLength={120}
+              value={severityText}
+              onChange={(event) => setSeverityText(event.target.value)}
+            />
+          </label>
+          <label>
+            Diagnosis note
             <textarea
+              aria-label="Diagnosis note"
+              maxLength={1000}
+              value={diagnosisNote}
+              onChange={(event) => setDiagnosisNote(event.target.value)}
+            />
+          </label>
+          <label>
+            Package
+            <select
+              aria-label="Package"
               required
+              disabled={!safeCategoryId || packageOptions.loading || !!packageOptions.error}
+              value={packageId}
+              onChange={(event) => setPackageId(event.target.value)}
+            >
+              <option value="">
+                {safeCategoryId ? 'اختر باقة من نفس الوسم' : 'اختر الوسم أولاً'}
+              </option>
+              {selectableOptions.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.program_name} — {packageLabel(option)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {chosenPackage && (
+            <p>
+              Duration: {chosenPackage.duration_days} days · Price: {chosenPackage.price} (currency
+              not supplied by API)
+              {chosenPackage.number_of_sessions === 0
+                ? ' · program-only: لا يمنح رصيد جلسات'
+                : ''}
+            </p>
+          )}
+          {safeCategoryId &&
+            !packageOptions.loading &&
+            !packageOptions.error &&
+            packageOptions.data &&
+            selectableOptions.length === 0 && (
+              <p role="alert">لا توجد باقات published مطابقة لهذا الوسم.</p>
+            )}
+          <label>
+            Recommendation note
+            <textarea
+              aria-label="Recommendation note"
               maxLength={1000}
               value={note}
               onChange={(event) => setNote(event.target.value)}
             />
           </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={preserve}
-              onChange={(event) => setPreserve(event.target.checked)}
-            />
-            Preserve existing package and program
-          </label>
-          {!preserve && <p>الحفظ سيزيل اختيارات الباقة والبرنامج الحالية.</p>}
+          {formError && <p role="alert">{formError}</p>}
           <button
             className="teal-button"
-            disabled={!ready || !loaded || mutation.disabled || !note.trim()}
+            disabled={
+              !canCompose ||
+              !safeCategoryId ||
+              !packageId ||
+              packageOptions.loading ||
+              !!packageOptions.error
+            }
           >
             Save recommendation
           </button>
         </form>
       )}
-      <MutationStatus mutation={mutation} refreshed={loaded} />
+      <MutationStatus mutation={mutation} refreshed={contextReady} />
     </div>
+  )
+}
+
+function CareContextPanel({
+  resource,
+  timezone,
+}: {
+  resource: CareResource<CareContextRead>
+  timezone: string
+}) {
+  const context = resource.data
+  const diagnosisCategory = entityCategory(context?.diagnosis)
+  const enrollment = context?.enrollment
+  const subscription = context?.subscription
+  const progress = context?.progress
+  const completedModules = progress?.completed_modules ?? progress?.required_completed
+  const totalModules = progress?.total_modules ?? progress?.required_total
+  const progressPercent = progress?.percent ?? progress?.completion_percentage
+  return (
+    <section className="detail-card care-context-card">
+      <h3>سياق الرعاية والبرنامج</h3>
+      <p className="section-caption">
+        ملخص live للـdiagnosis والتوصية والبرنامج والاشتراك والتقدم؛ ليس بديلاً عن السجل التفصيلي.
+      </p>
+      <ResourceStatus resource={resource} label="care context" />
+      {context && !resource.error && (
+        <>
+          <h4>التشخيص والتوصية</h4>
+          {context.diagnosis ? (
+            <p>
+              {diagnosisCategory?.name_ar || 'وسم غير متاح'} · Severity:{' '}
+              {context.diagnosis.severity_text || 'غير مسجل'} ·{' '}
+              {formatTimestamp(context.diagnosis.created_at, timezone) || 'التاريخ غير متاح'}
+            </p>
+          ) : (
+            <p>لا توجد diagnosis active بعد.</p>
+          )}
+          {context.recommendation ? (
+            <RecommendationDetails recommendation={context.recommendation} />
+          ) : (
+            <p>لا توجد توصية حالية.</p>
+          )}
+          <h4>الباقة والبرنامج والاشتراك</h4>
+          {enrollment ? (
+            <dl>
+              <div>
+                <dt>Program</dt>
+                <dd>{enrollment.program?.name || 'غير متاح'}</dd>
+              </div>
+              <div>
+                <dt>Package</dt>
+                <dd>{enrollment.package ? packageLabel(enrollment.package) : 'غير متاح'}</dd>
+              </div>
+              <div>
+                <dt>Enrollment</dt>
+                <dd>{enrollment.status}</dd>
+              </div>
+              <div>
+                <dt>Sessions</dt>
+                <dd>
+                  used {enrollment.sessions_used ?? 'غير متاح'} / total{' '}
+                  {enrollment.sessions_total ?? 'غير متاح'} · remaining{' '}
+                  {enrollment.sessions_remaining ?? 'غير متاح'}
+                </dd>
+              </div>
+              <div>
+                <dt>Completion</dt>
+                <dd>
+                  {enrollment.status === 'completed' ? 'completed' : enrollment.status}
+                  {enrollment.completed_at
+                    ? ` · ${formatTimestamp(enrollment.completed_at, timezone) || 'التاريخ غير متاح'}`
+                    : ''}
+                </dd>
+              </div>
+            </dl>
+          ) : (
+            <p>لا توجد enrollment active أو completed حالية في سياق الرعاية.</p>
+          )}
+          {subscription ? (
+            <p>
+              Subscription: {subscription.verification_status || 'غير متاح'} ·{' '}
+              {formatCalendarDate(subscription.start_date) || 'بدء غير متاح'} →{' '}
+              {formatCalendarDate(subscription.end_date) || 'انتهاء غير متاح'}
+            </p>
+          ) : (
+            <p>لا يوجد subscription summary حالياً.</p>
+          )}
+          <h4>ملخص التقدم</h4>
+          {progress ? (
+            <p>
+              {progress.status || 'progress'} · modules {completedModules ?? 'غير متاح'} /{' '}
+              {totalModules ?? 'غير متاح'}
+              {progressPercent != null ? ` · ${progressPercent}%` : ''}
+            </p>
+          ) : (
+            <p>لا يوجد progress summary حالياً.</p>
+          )}
+        </>
+      )}
+    </section>
   )
 }
 
@@ -681,6 +1179,7 @@ function ClinicalEditor({
   ready,
   tab,
   navigate,
+  careContext,
   refreshClients,
 }: {
   api: ApiClient
@@ -690,6 +1189,7 @@ function ClinicalEditor({
   ready: boolean
   tab: string
   navigate: (path: string) => void
+  careContext: CareResource<CareContextRead>
   refreshClients: () => void
 }) {
   const base = `/therapists/clients/${apiId(patientId)}`
@@ -795,6 +1295,7 @@ function ClinicalEditor({
         </section>
       </aside>
       <div className="detail-content">
+        <CareContextPanel resource={careContext} timezone={timezone} />
         <section className="detail-card notes-card">
           <h3>{tab === 'before' ? 'الملاحظات السابقة' : 'ملاحظة جديدة'}</h3>
           <p className="section-caption">
