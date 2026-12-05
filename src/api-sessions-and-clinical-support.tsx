@@ -340,6 +340,12 @@ export function useCareMutation(api: ApiClient, refresh: () => void) {
           'session_date',
           'session_time',
           'subscription',
+          'diagnosis',
+          'diagnosis.therapeutic_category_id',
+          'diagnosis.severity_text',
+          'diagnosis.note',
+          'package_id',
+          'severity_text',
         ].includes(field),
       )
       if (!options.onFieldError?.(fields))

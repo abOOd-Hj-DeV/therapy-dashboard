@@ -20,6 +20,10 @@ const sessionId = '33333333-3333-4333-8333-333333333333'
 const contentId = '44444444-4444-4444-8444-444444444444'
 const moduleId = '55555555-5555-4555-8555-555555555555'
 const secondId = '66666666-6666-4666-8666-666666666666'
+const depressionCategoryId = '77777777-7777-4777-8777-777777777777'
+const addictionCategoryId = '88888888-8888-4888-8888-888888888888'
+const alternativePackageId = '99999999-9999-4999-8999-999999999999'
+const addictionPackageId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 const userSession: ApiSession = {
   user: {
     id: therapistId,
@@ -74,6 +78,72 @@ const content: CareContent = {
   url: null,
   assigned_patients: [],
 }
+const depressionCategory = {
+  id: depressionCategoryId,
+  key: 'depression',
+  name_ar: 'اكتئاب',
+  name_en: null,
+}
+const addictionCategory = {
+  id: addictionCategoryId,
+  key: 'addiction',
+  name_ar: 'إدمان',
+  name_en: null,
+}
+const depressionPackage = {
+  id: contentId,
+  name: 'Depression package',
+  program_id: secondId,
+  program_name: 'Depression program',
+  number_of_sessions: 8,
+  duration_days: 56,
+  price: '400.00',
+  therapeutic_category_id: depressionCategoryId,
+  therapeutic_category: depressionCategory,
+}
+const depressionAlternativePackage = {
+  ...depressionPackage,
+  id: alternativePackageId,
+  name: 'Depression alternative package',
+  number_of_sessions: 0,
+  price: '120.00',
+}
+const addictionPackage = {
+  ...depressionPackage,
+  id: addictionPackageId,
+  name: 'Addiction package',
+  program_id: moduleId,
+  program_name: 'Addiction program',
+  therapeutic_category_id: addictionCategoryId,
+  therapeutic_category: addictionCategory,
+}
+const packageOptionGroups = [
+  {
+    program_id: secondId,
+    program_name: 'Depression program',
+    therapeutic_category_id: depressionCategoryId,
+    therapeutic_category: depressionCategory,
+    packages: [depressionPackage, depressionAlternativePackage],
+  },
+  {
+    program_id: moduleId,
+    program_name: 'Addiction program',
+    therapeutic_category_id: addictionCategoryId,
+    therapeutic_category: addictionCategory,
+    packages: [addictionPackage],
+  },
+]
+const emptyCareContext = {
+  patient_id: patientId,
+  diagnosis: null,
+  current_recommendation: null,
+  active_enrollment: null,
+  subscription: null,
+  progress_summary: null,
+}
+function careContextFixture(overrides: Record<string, unknown>) {
+  return { ...emptyCareContext, ...overrides }
+}
 type Call = {
   path: string
   method: string
@@ -97,12 +167,47 @@ async function harness(
   let shared = false
   let created = false
   let hidden = false
-  let recommendation: {
-    note: string
-    revision: number
-    package: { id: string; name: string }
-    program: null
-  } | null = null
+  let careContext = {
+    patient_id: patientId,
+    diagnosis: null as null | {
+      id: string
+      status: string
+      severity_text: string | null
+      note: string | null
+      created_at: string
+      category: { id: string; key: string; name_ar: string; name_en: null }
+    },
+    current_recommendation: null as null | {
+      id: string
+      status: string
+      note: string | null
+      decision_reason: string | null
+      package: { id: string; name: string; number_of_sessions: number; duration_days: number; price: string }
+      selected_package: null | { id: string; name: string; number_of_sessions: number; duration_days: number; price: string }
+      program: { id: string; name: string }
+    },
+    active_enrollment: null as null | {
+      id: string
+      status: string
+      sessions_total: number
+      sessions_used: number
+      sessions_remaining: number
+      completed_at: string | null
+      package: { id: string; name: string; number_of_sessions: number; duration_days: number; price: string }
+      program: { id: string; name: string }
+    },
+    subscription: null as null | {
+      verification_status: string
+      start_date: string
+      end_date: string
+    },
+    progress_summary: null as null | {
+      status: string
+      completed_modules: number
+      total_modules: number
+      completion_percentage: number
+    },
+  }
   const notes: { id: string; session_id: string | null; body: string; created_at: string }[] = []
   const calls: Call[] = []
   const transport = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -243,22 +348,48 @@ async function harness(
       shared = false
       return json({ content })
     }
-    if (path === `/sessions/${sessionId}/recommendation`) {
-      if (call.method === 'PUT')
-        recommendation = {
-          note: String((call.body as { note: string }).note),
-          revision: 2,
-          package: { id: contentId, name: 'Existing package' },
-          program: null,
-        }
+    if (path === `/therapists/clients/${patientId}/care-context`)
+      return json(careContext)
+    if (path === '/therapists/package-options') {
+      const category = url.searchParams.get('therapeutic_category_id')
       return json({
-        recommendation: recommendation || {
-          note: 'Existing continuity',
-          revision: 1,
-          package: { id: contentId, name: 'Existing package' },
-          program: null,
-        },
+        programs: packageOptionGroups.filter(
+          (group) => !category || group.therapeutic_category_id === category,
+        ),
       })
+    }
+    if (path === `/sessions/${sessionId}/recommendation` && call.method === 'POST') {
+      const payload = call.body as {
+        diagnosis: { therapeutic_category_id: string; severity_text: string | null; note: string | null }
+        package_id: string
+        note: string | null
+      }
+      const selected = [depressionPackage, depressionAlternativePackage, addictionPackage].find(
+        (item) => item.id === payload.package_id,
+      )
+      if (!selected || selected.therapeutic_category_id !== payload.diagnosis.therapeutic_category_id)
+        return json({ message: 'Package does not match diagnosis.', errors: { package_id: ['mismatch'] } }, 422)
+      careContext = {
+        ...careContext,
+        diagnosis: {
+          id: moduleId,
+          status: 'active',
+          severity_text: payload.diagnosis.severity_text,
+          note: payload.diagnosis.note,
+          created_at: '2025-01-02T00:00:00Z',
+          category: depressionCategory,
+        },
+        current_recommendation: {
+          id: secondId,
+          status: 'pending',
+          note: payload.note,
+          decision_reason: null,
+          package: selected,
+          selected_package: null,
+          program: { id: selected.program_id, name: selected.program_name },
+        },
+      }
+      return json({ recommendation: careContext.current_recommendation }, 201)
     }
     if (path === `/sessions/${sessionId}`) return json({ session: current, status_log: [] })
     if (path.startsWith(`/sessions/${sessionId}/`) && call.method === 'POST') {
@@ -521,23 +652,244 @@ describe('live therapist sessions and clinical records', () => {
     expectNoPatientActions(state.calls)
   })
 
-  it('preserves package/program on completed recommendation replacement', async () => {
-    const state = await harness({ session: { status: 'completed' } })
+  it('creates a first-session diagnosis and recommendation from filtered same-tag packages', async () => {
+    const state = await harness({ session: { status: 'completed', is_initial: true } })
     render(<SessionDetails api={state.api} navigate={vi.fn()} />)
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Edit recommendation' })).toBeEnabled(),
+      expect(screen.getByRole('button', { name: 'Create recommendation' })).toBeEnabled(),
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Edit recommendation' }))
-    const input = await screen.findByLabelText('Continuity note')
-    fireEvent.change(input, { target: { value: 'New continuity' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Create recommendation' }))
+    const tag = await screen.findByLabelText('Diagnosis tag')
+    await waitFor(() =>
+      expect(within(tag).getByRole('option', { name: 'اكتئاب (depression)' })).toBeInTheDocument(),
+    )
+    await userEvent.selectOptions(tag, depressionCategoryId)
+    fireEvent.change(screen.getByLabelText('Severity text'), { target: { value: 'moderate' } })
+    fireEvent.change(screen.getByLabelText('Diagnosis note'), {
+      target: { value: 'Initial clinical formulation' },
+    })
+    const packageSelect = screen.getByLabelText('Package')
+    await waitFor(() =>
+      expect(
+        within(packageSelect).getByRole('option', {
+          name: 'Depression program — Depression package · 8 sessions',
+        }),
+      ).toBeInTheDocument(),
+    )
+    expect(
+      within(packageSelect).getByRole('option', {
+        name: 'Depression program — Depression alternative package · program only',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      within(packageSelect).queryByRole('option', { name: /Addiction package/ }),
+    ).not.toBeInTheDocument()
+    await userEvent.selectOptions(packageSelect, contentId)
+    fireEvent.change(screen.getByLabelText('Recommendation note'), {
+      target: { value: 'Start the depression program' },
+    })
     await userEvent.click(screen.getByRole('button', { name: 'Save recommendation' }))
     await waitFor(() =>
       expect(state.writes()[0]).toMatchObject({
         path: `/sessions/${sessionId}/recommendation`,
-        method: 'PUT',
-        body: { note: 'New continuity', package_id: contentId, program_id: null },
+        method: 'POST',
+        body: {
+          diagnosis: {
+            therapeutic_category_id: depressionCategoryId,
+            severity_text: 'moderate',
+            note: 'Initial clinical formulation',
+          },
+          package_id: contentId,
+          note: 'Start the depression program',
+        },
       }),
     )
+    await waitFor(() =>
+      expect(screen.getAllByText('بانتظار قرار المريض').length).toBeGreaterThan(0),
+    )
+    expectNoPatientActions(state.calls)
+  })
+
+  it('locks an existing diagnosis tag and never renders cross-tag package choices', async () => {
+    const state = await harness({
+      session: { status: 'completed', is_initial: true },
+      override: (call) =>
+        call.path === `/therapists/clients/${patientId}/care-context`
+          ? json(
+              careContextFixture({
+                diagnosis: {
+                  id: moduleId,
+                  status: 'active',
+                  severity_text: 'moderate',
+                  note: null,
+                  created_at: '2025-01-02T00:00:00Z',
+                  category: depressionCategory,
+                },
+              }),
+            )
+          : undefined,
+    })
+    render(<SessionDetails api={state.api} navigate={vi.fn()} />)
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Create recommendation' })).toBeEnabled(),
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Create recommendation' }))
+    expect(screen.queryByLabelText('Diagnosis tag')).not.toBeInTheDocument()
+    const packageSelect = screen.getByLabelText('Package')
+    await waitFor(() =>
+      expect(
+        within(packageSelect).getByRole('option', { name: /Depression package/ }),
+      ).toBeInTheDocument(),
+    )
+    expect(
+      within(packageSelect).queryByRole('option', { name: /Addiction package/ }),
+    ).not.toBeInTheDocument()
+    expect(
+      state.calls.some(
+        (call) =>
+          call.path ===
+          `/therapists/package-options?therapeutic_category_id=${depressionCategoryId}`,
+      ),
+    ).toBe(true)
+    expect(
+      state.calls.some((call) => call.path === '/therapists/package-options'),
+    ).toBe(false)
+  })
+
+  it('surfaces server package/category validation without marking the recommendation saved', async () => {
+    const state = await harness({
+      session: { status: 'completed', is_initial: true },
+      override: (call) =>
+        call.path === `/sessions/${sessionId}/recommendation` && call.method === 'POST'
+          ? json(
+              { message: 'Package mismatch.', errors: { package_id: ['cross-tag'] } },
+              422,
+            )
+          : undefined,
+    })
+    render(<SessionDetails api={state.api} navigate={vi.fn()} />)
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Create recommendation' })).toBeEnabled(),
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Create recommendation' }))
+    const tag = await screen.findByLabelText('Diagnosis tag')
+    await waitFor(() =>
+      expect(within(tag).getByRole('option', { name: 'اكتئاب (depression)' })).toBeInTheDocument(),
+    )
+    await userEvent.selectOptions(tag, depressionCategoryId)
+    const packageSelect = screen.getByLabelText('Package')
+    await waitFor(() =>
+      expect(
+        within(packageSelect).getByRole('option', { name: /Depression package/ }),
+      ).toBeInTheDocument(),
+    )
+    await userEvent.selectOptions(packageSelect, contentId)
+    await userEvent.click(screen.getByRole('button', { name: 'Save recommendation' }))
+    await screen.findByText(/Check: package_id/)
+    expect(screen.getByLabelText('Package')).toBeInTheDocument()
+    expect(screen.queryByText('حُفظت توصية البرنامج والباقة على الخادم.')).not.toBeInTheDocument()
+    expect(state.writes()[0]).toMatchObject({
+      path: `/sessions/${sessionId}/recommendation`,
+      method: 'POST',
+    })
+  })
+
+  it('shows the patient decision and selected same-program alternative', async () => {
+    const state = await harness({
+      session: { status: 'completed', is_initial: true },
+      override: (call) =>
+        call.path === `/therapists/clients/${patientId}/care-context`
+          ? json(
+              careContextFixture({
+                diagnosis: {
+                  id: moduleId,
+                  status: 'active',
+                  severity_text: 'moderate',
+                  note: null,
+                  created_at: '2025-01-02T00:00:00Z',
+                  category: depressionCategory,
+                },
+                current_recommendation: {
+                  id: secondId,
+                  status: 'alternative_selected',
+                  note: 'Start the depression program',
+                  decision_reason: 'Preferred fewer sessions',
+                  package: depressionPackage,
+                  selected_package: depressionAlternativePackage,
+                  program: { id: secondId, name: 'Depression program' },
+                },
+              }),
+            )
+          : undefined,
+    })
+    render(<SessionDetails api={state.api} navigate={vi.fn()} />)
+    await waitFor(() =>
+      expect(
+        screen.getAllByText('اختار المريض باقة بديلة لنفس البرنامج').length,
+      ).toBeGreaterThan(0),
+    )
+    expect(
+      screen.getAllByText(/Patient selected alternative: Depression alternative package · program only/)
+        .length,
+    ).toBeGreaterThan(0)
+    expect(screen.getAllByText(/Patient decision reason: Preferred fewer sessions/).length).toBeGreaterThan(0)
+  })
+
+  it('shows completed enrollment, package, subscription, and progress in care context', async () => {
+    const state = await harness({
+      override: (call) =>
+        call.path === `/therapists/clients/${patientId}/care-context`
+          ? json(
+              careContextFixture({
+                active_enrollment: {
+                  id: moduleId,
+                  status: 'completed',
+                  sessions_total: 8,
+                  sessions_used: 8,
+                  sessions_remaining: 0,
+                  completed_at: '2025-02-01T10:00:00Z',
+                  package: depressionPackage,
+                  program: { id: secondId, name: 'Depression program' },
+                },
+                subscription: {
+                  verification_status: 'approved',
+                  start_date: '2025-01-01',
+                  end_date: '2025-03-01',
+                },
+                progress_summary: {
+                  status: 'completed',
+                  completed_modules: 8,
+                  total_modules: 8,
+                  completion_percentage: 100,
+                },
+              }),
+            )
+          : undefined,
+    })
+    render(<SessionDetails api={state.api} navigate={vi.fn()} />)
+    await screen.findByRole('heading', { name: 'سياق الرعاية والبرنامج' })
+    await screen.findByText('Depression program')
+    expect(screen.getByText(/Depression package · 8 sessions/)).toBeInTheDocument()
+    expect(screen.getByText(/used 8 \/ total 8 · remaining 0/)).toBeInTheDocument()
+    expect(screen.getAllByText(/completed ·/).length).toBeGreaterThan(0)
+    expect(screen.getByText(/Subscription: approved/)).toBeInTheDocument()
+    expect(screen.getByText(/modules 8 \/ 8 · 100%/)).toBeInTheDocument()
+  })
+
+  it('shows care-context permission errors and blocks composer/package option access', async () => {
+    const state = await harness({
+      session: { status: 'completed', is_initial: true },
+      override: (call) =>
+        call.path === `/therapists/clients/${patientId}/care-context`
+          ? json({ message: 'forbidden' }, 403)
+          : undefined,
+    })
+    render(<SessionDetails api={state.api} navigate={vi.fn()} />)
+    await waitFor(() =>
+      expect(screen.getAllByText('هذا الإجراء غير مسموح لحسابك.').length).toBeGreaterThan(0),
+    )
+    expect(screen.queryByRole('button', { name: 'Create recommendation' })).not.toBeInTheDocument()
+    expect(state.calls.some((call) => call.path.startsWith('/therapists/package-options'))).toBe(false)
   })
 
   it('uses nested library pagination, escaped text, correct content schema and a stable key on retry', async () => {
