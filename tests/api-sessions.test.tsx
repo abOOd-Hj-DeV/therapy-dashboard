@@ -136,10 +136,10 @@ const packageOptionGroups = [
 const emptyCareContext = {
   patient_id: patientId,
   diagnosis: null,
-  recommendation: null,
-  enrollment: null,
+  current_recommendation: null,
+  active_enrollment: null,
   subscription: null,
-  progress: null,
+  progress_summary: null,
 }
 function careContextFixture(overrides: Record<string, unknown>) {
   return { ...emptyCareContext, ...overrides }
@@ -177,7 +177,7 @@ async function harness(
       created_at: string
       category: { id: string; key: string; name_ar: string; name_en: null }
     },
-    recommendation: null as null | {
+    current_recommendation: null as null | {
       id: string
       status: string
       note: string | null
@@ -186,7 +186,7 @@ async function harness(
       selected_package: null | { id: string; name: string; number_of_sessions: number; duration_days: number; price: string }
       program: { id: string; name: string }
     },
-    enrollment: null as null | {
+    active_enrollment: null as null | {
       id: string
       status: string
       sessions_total: number
@@ -201,7 +201,7 @@ async function harness(
       start_date: string
       end_date: string
     },
-    progress: null as null | {
+    progress_summary: null as null | {
       status: string
       completed_modules: number
       total_modules: number
@@ -379,7 +379,7 @@ async function harness(
           created_at: '2025-01-02T00:00:00Z',
           category: depressionCategory,
         },
-        recommendation: {
+        current_recommendation: {
           id: secondId,
           status: 'pending',
           note: payload.note,
@@ -389,7 +389,7 @@ async function harness(
           program: { id: selected.program_id, name: selected.program_name },
         },
       }
-      return json({ recommendation: careContext.recommendation }, 201)
+      return json({ recommendation: careContext.current_recommendation }, 201)
     }
     if (path === `/sessions/${sessionId}`) return json({ session: current, status_log: [] })
     if (path.startsWith(`/sessions/${sessionId}/`) && call.method === 'POST') {
@@ -809,7 +809,7 @@ describe('live therapist sessions and clinical records', () => {
                   created_at: '2025-01-02T00:00:00Z',
                   category: depressionCategory,
                 },
-                recommendation: {
+                current_recommendation: {
                   id: secondId,
                   status: 'alternative_selected',
                   note: 'Start the depression program',
@@ -841,7 +841,7 @@ describe('live therapist sessions and clinical records', () => {
         call.path === `/therapists/clients/${patientId}/care-context`
           ? json(
               careContextFixture({
-                enrollment: {
+                active_enrollment: {
                   id: moduleId,
                   status: 'completed',
                   sessions_total: 8,
@@ -856,7 +856,7 @@ describe('live therapist sessions and clinical records', () => {
                   start_date: '2025-01-01',
                   end_date: '2025-03-01',
                 },
-                progress: {
+                progress_summary: {
                   status: 'completed',
                   completed_modules: 8,
                   total_modules: 8,

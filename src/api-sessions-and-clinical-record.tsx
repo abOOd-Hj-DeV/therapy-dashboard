@@ -96,6 +96,25 @@ type CareRecommendation = {
   selected_package?: LifecyclePackage | null
   program: LifecycleProgram | null
 }
+type CareEnrollment = {
+  id: string
+  status: string
+  sessions_total: number | null
+  sessions_used: number | null
+  sessions_remaining: number | null
+  completed_at: string | null
+  package: LifecyclePackage | null
+  program: LifecycleProgram | null
+}
+type CareProgress = {
+  status?: string | null
+  completed_modules?: number | null
+  total_modules?: number | null
+  required_completed?: number | null
+  required_total?: number | null
+  percent?: number | null
+  completion_percentage?: number | null
+}
 type CareContextRead = {
   patient_id?: string
   diagnosis: {
@@ -108,30 +127,16 @@ type CareContextRead = {
     therapeutic_category?: TherapeuticCategory | null
   } | null
   recommendation: CareRecommendation | null
-  enrollment: {
-    id: string
-    status: string
-    sessions_total: number | null
-    sessions_used: number | null
-    sessions_remaining: number | null
-    completed_at: string | null
-    package: LifecyclePackage | null
-    program: LifecycleProgram | null
-  } | null
+  enrollment: CareEnrollment | null
+  active_enrollment?: CareEnrollment | null
   subscription: {
     verification_status: string | null
     start_date: string | null
     end_date: string | null
   } | null
-  progress: {
-    status?: string | null
-    completed_modules?: number | null
-    total_modules?: number | null
-    required_completed?: number | null
-    required_total?: number | null
-    percent?: number | null
-    completion_percentage?: number | null
-  } | null
+  progress: CareProgress | null
+  progress_summary?: CareProgress | null
+  current_recommendation?: CareRecommendation | null
 }
 type PackageOption = {
   id: string
@@ -170,6 +175,16 @@ type ResolvedPackageOption = PackageOption & {
   program_name: string
   categoryId: string | null
   category: TherapeuticCategory | null
+}
+
+function normalizeCareContext(raw: CareContextRead | null): CareContextRead | null {
+  if (!raw) return null
+  return {
+    ...raw,
+    recommendation: raw.recommendation ?? raw.current_recommendation ?? null,
+    enrollment: raw.enrollment ?? raw.active_enrollment ?? null,
+    progress: raw.progress ?? raw.progress_summary ?? null,
+  }
 }
 
 function entityCategory(value: {
@@ -274,6 +289,10 @@ export function LiveCareRecord({ api, navigate }: Props) {
       ? `/therapists/clients/${apiId(patientId)}/care-context`
       : null,
   )
+  const normalizedCareContext = {
+    ...careContext,
+    data: normalizeCareContext(careContext.data),
+  }
   const timezone = api.getUser()?.timezone || 'UTC'
   const [tab, setTab] = useState(rawSessionId ? 'before' : 'record')
   const ready =
@@ -344,7 +363,7 @@ export function LiveCareRecord({ api, navigate }: Props) {
               session={session}
               ready={ready}
               currentClient={client?.status === 'active'}
-              careContext={careContext}
+              careContext={normalizedCareContext}
               refresh={() => {
                 sessions.reload()
                 clients.reload()
@@ -362,7 +381,7 @@ export function LiveCareRecord({ api, navigate }: Props) {
               ready={ready}
               tab={tab}
               navigate={navigate}
-              careContext={careContext}
+              careContext={normalizedCareContext}
               refreshClients={clients.reload}
             />
           ) : (
