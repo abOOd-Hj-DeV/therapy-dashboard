@@ -1,15 +1,23 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { HomeworkWizard } from '../src/HomeworkWizard'
 import { ApiClient } from '../src/api'
 
 const navigate = vi.fn()
 
-function renderWizard(url = '/homework/create', live = false) {
+function renderWizard(url = '/homework/create') {
   window.history.replaceState({}, '', url)
-  return render(
-    <HomeworkWizard navigate={navigate} api={live ? ({} as ApiClient) : undefined} />,
-  )
+  return render(<HomeworkWizard navigate={navigate} />)
+}
+function liveApi(get: ReturnType<typeof vi.fn>, mutate: ReturnType<typeof vi.fn>) {
+  const user = { id: 'therapist-id' }
+  return {
+    getUser: () => user,
+    getSessionKey: () => 1,
+    subscribe: () => () => undefined,
+    get,
+    mutate,
+  } as unknown as ApiClient
 }
 
 beforeEach(() => {
@@ -80,12 +88,53 @@ describe('r5 add-new-content wizard', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Draft saved')
   })
 
-  it('keeps live mode honest: publish shows the unavailable notice instead of navigating', () => {
-    renderWizard('/homework/create', true)
+  it('live mode offers only text, video and link without uploads and creates on the server', async () => {
+    const mutate = vi.fn().mockResolvedValue({})
+    const api = liveApi(vi.fn(), mutate)
+    window.history.replaceState({}, '', '/homework/create')
+    render(<HomeworkWizard navigate={navigate} api={api} />)
+    expect(screen.queryByRole('button', { name: 'Audio' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Goal' })).not.toBeInTheDocument()
+    expect(document.querySelector('.hw-upload')).toBeNull()
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Real content' } })
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
-    expect(navigate).not.toHaveBeenCalled()
-    expect(screen.getByRole('dialog')).toHaveTextContent('غير متاح في API المعالج')
+    expect(screen.getByText('نص المحتوى مطلوب.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Video' }))
+    fireEvent.change(screen.getByLabelText('رابط الفيديو'), { target: { value: 'not a link' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
+    expect(screen.getByText('أدخل رابط HTTPS صالحاً.')).toBeInTheDocument()
+    expect(mutate).not.toHaveBeenCalled()
+    fireEvent.change(screen.getByLabelText('رابط الفيديو'), {
+      target: { value: 'https://example.com/v' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith('/homework'))
+    expect(mutate.mock.calls[0][0]).toBe('/therapists/content')
+    expect(mutate.mock.calls[0][1]).toEqual({
+      title: 'Real content',
+      content_type: 'video',
+      body: null,
+      url: 'https://example.com/v',
+    })
+    expect(mutate.mock.calls[0][3]).toBe('POST')
+  })
+
+  it('live mode loads an existing item and saves it with PUT', async () => {
+    const id = '11111111-1111-4111-8111-111111111111'
+    const mutate = vi.fn().mockResolvedValue({})
+    const get = vi.fn().mockResolvedValue({
+      content: { id, title: 'Old', content_type: 'text', body: 'Words', url: null, assigned_patients: [] },
+    })
+    window.history.replaceState({}, '', `/homework/create?id=${id}`)
+    render(<HomeworkWizard navigate={navigate} api={liveApi(get, mutate)} />)
+    expect(await screen.findByLabelText('Title')).toHaveValue('Old')
+    expect(get.mock.calls[0][0]).toBe(`/therapists/content/${id}`)
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'New' } })
+    fireEvent.click(screen.getByRole('button', { name: 'حفظ التعديلات' }))
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith('/homework'))
+    expect(mutate.mock.calls[0][0]).toBe(`/therapists/content/${id}`)
+    expect(mutate.mock.calls[0][1]).toEqual({ title: 'New', content_type: 'text', body: 'Words', url: null })
+    expect(mutate.mock.calls[0][3]).toBe('PUT')
   })
 
   it('renders nothing without the demo fixture flags', () => {
