@@ -1,5 +1,12 @@
-import { useState } from 'react'
-import { ApiClient } from './api'
+import { useState, type ReactNode } from 'react'
+import { ApiClient, apiId, safeExternalUrl } from './api'
+import {
+  MutationStatus,
+  ResourceStatus,
+  useCareMutation,
+  useCareResource,
+  type CareContent,
+} from './api-sessions-and-clinical-support'
 import { asset } from './assets'
 import { Modal } from './ui'
 import { Workspace } from './Workspace'
@@ -7,7 +14,15 @@ import './visual-homework-wizard.css'
 
 type HomeworkWizardProps = { navigate: (path: string) => void; api?: ApiClient }
 
-type ContentType = 'exercise' | 'video' | 'audio' | 'article' | 'worksheet' | 'goal' | 'check'
+type ContentType =
+  | 'exercise'
+  | 'video'
+  | 'audio'
+  | 'article'
+  | 'worksheet'
+  | 'goal'
+  | 'check'
+  | 'link'
 
 const contentTypes: readonly { id: ContentType; label: string; icon: string }[] = [
   { id: 'exercise', label: 'تمرين تفاعلي', icon: 'r5-create-wizard-exercise.svg' },
@@ -18,6 +33,24 @@ const contentTypes: readonly { id: ContentType; label: string; icon: string }[] 
   { id: 'goal', label: 'Goal', icon: 'r5-create-wizard-goal.svg' },
   { id: 'check', label: 'فحص سريع', icon: 'r5-create-wizard-check.svg' },
 ]
+
+// The therapist content API stores text, video and link items only (no file upload).
+const liveContentTypes: readonly { id: ContentType; label: string; icon: string }[] = [
+  { id: 'article', label: 'مقال / درس', icon: 'r5-create-wizard-article.svg' },
+  { id: 'video', label: 'Video', icon: 'r5-create-wizard-video.svg' },
+  { id: 'link', label: 'رابط', icon: 'r5-create-wizard-worksheet.svg' },
+]
+const toApiType = { article: 'text', video: 'video', link: 'link' } as const
+const fromApiType = { text: 'article', video: 'video', link: 'link' } as const
+
+type LiveWizard = {
+  api: ApiClient
+  editing: boolean
+  initialUrl: string
+  disabled: boolean
+  status: ReactNode
+  submit: (content: Pick<CareContent, 'title' | 'content_type' | 'body' | 'url'>) => void
+}
 
 type ExtraField = { label: string; kind: 'upload' | 'input'; hint: string }
 
@@ -52,6 +85,7 @@ const extraFields: Record<ContentType, ExtraField[]> = {
     { label: 'عدد الأسئلة', kind: 'input', hint: 'e.g. 3' },
     { label: 'الوقت المقدر (دقائق)', kind: 'input', hint: 'e.g. 2' },
   ],
+  link: [],
 }
 
 const demoFill = {
@@ -64,13 +98,63 @@ const validTypes = new Set(contentTypes.map((item) => item.id))
 
 export function HomeworkWizard({ navigate, api }: HomeworkWizardProps) {
   return api ? (
-    <WizardForm navigate={navigate} live />
+    <LiveHomeworkWizard navigate={navigate} api={api} />
   ) : (
     <DemoHomeworkWizard navigate={navigate} />
   )
 }
 
-// Development design fixture only: the live route renders WizardForm with live=true
+type ContentRead = { content: CareContent }
+
+// Creates a library item, or edits the one named by ?id=, through /therapists/content.
+function LiveHomeworkWizard({ navigate, api }: { navigate: (path: string) => void; api: ApiClient }) {
+  const requested = new URLSearchParams(window.location.search).get('id')
+  let id: string | null = null
+  try {
+    id = requested ? apiId(requested) : null
+  } catch {
+    id = null
+  }
+  const existing = useCareResource<ContentRead>(api, id ? `/therapists/content/${id}` : null)
+  const mutation = useCareMutation(api, existing.reload)
+  const item = existing.data?.content
+  if (requested && !item)
+    return (
+      <Workspace title="Additional Content" active="Additional Content" navigate={navigate} api={api}>
+        <div className="homework-wizard">
+          {id ? (
+            <ResourceStatus resource={existing} label="المحتوى" />
+          ) : (
+            <p role="alert">معرّف المحتوى غير صالح.</p>
+          )}
+        </div>
+      </Workspace>
+    )
+  return (
+    <WizardForm
+      key={item?.id ?? 'new'}
+      navigate={navigate}
+      initialType={item ? fromApiType[item.content_type] : 'article'}
+      initialTitle={item?.title ?? ''}
+      initialDescription={item?.body ?? ''}
+      live={{
+        api,
+        editing: !!item,
+        initialUrl: item?.url ?? '',
+        disabled: mutation.disabled || existing.loading,
+        status: <MutationStatus mutation={mutation} refreshed={!existing.loading} />,
+        submit: (content) =>
+          void mutation.run(item ? `/therapists/content/${apiId(item.id)}` : '/therapists/content', content, {
+            method: item ? 'PUT' : 'POST',
+            idempotent: true,
+            onSuccess: () => navigate('/homework'),
+          }),
+      }}
+    />
+  )
+}
+
+// Development design fixture only: the live route renders LiveHomeworkWizard
 // and never mounts these ?state= presentation presets.
 function DemoHomeworkWizard({ navigate }: { navigate: (path: string) => void }) {
   if (!(import.meta.env.DEV && import.meta.env.VITE_DEMO_MODE === 'true')) return null
@@ -96,7 +180,7 @@ function DemoHomeworkWizard({ navigate }: { navigate: (path: string) => void }) 
 
 function WizardForm({
   navigate,
-  live = false,
+  live,
   initialType = 'article',
   initialTitle = '',
   initialDescription = '',
@@ -104,7 +188,7 @@ function WizardForm({
   draftBanner = false,
 }: {
   navigate: (path: string) => void
-  live?: boolean
+  live?: LiveWizard
   initialType?: ContentType
   initialTitle?: string
   initialDescription?: string
@@ -115,9 +199,13 @@ function WizardForm({
   const [title, setTitle] = useState(initialTitle)
   const [description, setDescription] = useState(initialDescription)
   const [fields, setFields] = useState<Record<string, string>>({})
+  const [url, setUrl] = useState(live?.initialUrl ?? '')
   const [touched, setTouched] = useState(showValidation)
   const [notice, setNotice] = useState('')
   const titleError = touched && !title.trim() ? 'العنوان مطلوب للنشر.' : ''
+  const needsUrl = !!live && type !== 'article'
+  const bodyError = live && touched && !needsUrl && !description.trim() ? 'نص المحتوى مطلوب.' : ''
+  const urlError = touched && needsUrl && !safeExternalUrl(url.trim()) ? 'أدخل رابط HTTPS صالحاً.' : ''
 
   function selectType(next: ContentType) {
     setType(next)
@@ -129,14 +217,11 @@ function WizardForm({
     setTitle(initialTitle)
     setDescription(initialDescription)
     setFields({})
+    setUrl(live?.initialUrl ?? '')
     setTouched(false)
   }
 
   function pickFile(label: string) {
-    if (live) {
-      setNotice('رفع ملفات المحتوى غير متاح في API المعالج.')
-      return
-    }
     setFields((current) => ({ ...current, [label]: `${label.toLowerCase().replace(/\s+/g, '-')}-demo.pdf` }))
   }
 
@@ -146,7 +231,18 @@ function WizardForm({
       return
     }
     if (live) {
-      setNotice('نشر المحتوى غير متاح في API المعالج.')
+      const apiType = toApiType[type as keyof typeof toApiType]
+      if (!apiType || (needsUrl ? !safeExternalUrl(url.trim()) : !description.trim())) {
+        setTouched(true)
+        return
+      }
+      // Text items keep their words in body; video/link items keep the optional description there.
+      live.submit({
+        title: title.trim(),
+        content_type: apiType,
+        body: description.trim() || null,
+        url: needsUrl ? url.trim() : null,
+      })
       return
     }
     navigate('/homework?state=published')
@@ -157,6 +253,7 @@ function WizardForm({
       title="Additional Content"
       active="Additional Content"
       navigate={navigate}
+      api={live?.api}
     >
       <div className="homework-wizard">
         <div className="hw-layout">
@@ -168,7 +265,7 @@ function WizardForm({
             <PatientPhone type={type} title={title} description={description} />
           </section>
           <section className="hw-form-panel" aria-labelledby="hw-form-heading">
-            <h2 id="hw-form-heading">إضافة محتوى جديد</h2>
+            <h2 id="hw-form-heading">{live?.editing ? 'تعديل المحتوى' : 'إضافة محتوى جديد'}</h2>
             <p className="hw-form-subtitle">
               Create new therapeutic content, place it in the patient’s library and preview how it
               will appear to the patient in the app.
@@ -181,7 +278,7 @@ function WizardForm({
             <fieldset className="hw-type-picker">
               <legend>نوع المحتوى</legend>
               <div className="hw-type-grid">
-                {contentTypes.map((item) => (
+                {(live ? liveContentTypes : contentTypes).map((item) => (
                   <button
                     key={item.id}
                     type="button"
@@ -218,9 +315,35 @@ function WizardForm({
                 rows={4}
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
+                aria-invalid={!!bodyError}
               />
+              {bodyError && (
+                <p className="hw-field-error" role="alert">
+                  {bodyError}
+                </p>
+              )}
             </div>
-            <fieldset className="hw-extra-fields">
+            {needsUrl && (
+              <div className="hw-field">
+                <label htmlFor="hw-url">{type === 'video' ? 'رابط الفيديو' : 'الرابط'}</label>
+                <input
+                  id="hw-url"
+                  type="url"
+                  dir="ltr"
+                  value={url}
+                  placeholder="https://"
+                  onChange={(event) => setUrl(event.target.value)}
+                  aria-invalid={!!urlError}
+                  autoComplete="off"
+                />
+                {urlError && (
+                  <p className="hw-field-error" role="alert">
+                    {urlError}
+                  </p>
+                )}
+              </div>
+            )}
+            {!live && <fieldset className="hw-extra-fields">
               <legend>حقول إضافية حسب نوع المحتوى</legend>
               <div className="hw-extra-grid">
                 {extraFields[type].map((field) => (
@@ -250,13 +373,14 @@ function WizardForm({
                   </div>
                 ))}
               </div>
-            </fieldset>
+            </fieldset>}
+            {live?.status}
             <div className="hw-actions">
               <button type="button" className="hw-reset" onClick={reset}>
                 Reset
               </button>
-              <button type="button" className="hw-publish" onClick={publish}>
-                Publish
+              <button type="button" className="hw-publish" onClick={publish} disabled={live?.disabled}>
+                {live?.editing ? 'حفظ التعديلات' : 'Publish'}
               </button>
             </div>
           </section>
@@ -344,6 +468,14 @@ function PhoneContent({ type }: { type: ContentType }) {
       <div className="hw-widget-card">
         <img src={asset('r5-create-wizard-worksheet.svg')} alt="" aria-hidden="true" />
         <span>ورقة عمل · PDF</span>
+        <button type="button" tabIndex={-1}>Open</button>
+      </div>
+    )
+  if (type === 'link')
+    return (
+      <div className="hw-widget-card">
+        <img src={asset('r5-create-wizard-worksheet.svg')} alt="" aria-hidden="true" />
+        <span>رابط خارجي</span>
         <button type="button" tabIndex={-1}>Open</button>
       </div>
     )

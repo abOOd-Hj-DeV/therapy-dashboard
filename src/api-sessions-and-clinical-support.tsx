@@ -14,7 +14,7 @@ export type CareSession = {
   local: { date: string; time: string; timezone: string } | null
   medium: 'zoom' | 'meet' | 'whatsapp'
   price: string
-  status: 'pending' | 'confirmed' | 'completed' | 'cancelled'
+  status: 'pending' | 'confirmed' | 'completed' | 'cancelled' | 'missed'
   is_initial: boolean
   payment_status: 'paid' | 'pending' | 'free'
   link: string | null
@@ -434,7 +434,8 @@ function dateInZone(instant: number, timezone: string) {
     .join('-')
 }
 export function careCategory(session: CareSession, timezone: string, now = Date.now()) {
-  if (session.status === 'completed' || session.status === 'cancelled') return 'Previous'
+  // Terminal sessions (completed, cancelled, missed) are never upcoming.
+  if (session.status !== 'pending' && session.status !== 'confirmed') return 'Previous'
   const instant = careInstant(session)
   if (instant === null) return 'Unknown'
   try {
@@ -506,9 +507,9 @@ export function CareAvatar({
 export function CareStatus({ status }: { status: CareSession['status'] }) {
   return (
     <span
-      className={`session-status ${status === 'confirmed' ? 'ready' : status === 'cancelled' ? 'canceled' : status === 'pending' ? 'unsure' : ''}`}
+      className={`session-status ${status === 'confirmed' ? 'ready' : status === 'cancelled' || status === 'missed' ? 'canceled' : status === 'pending' ? 'unsure' : ''}`}
     >
-      {status.charAt(0).toUpperCase() + status.slice(1)}
+      {status === 'missed' ? 'لم تنعقد' : status.charAt(0).toUpperCase() + status.slice(1)}
     </span>
   )
 }

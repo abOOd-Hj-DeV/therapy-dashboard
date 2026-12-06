@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { ApiClient, apiId, externalLink, safeExternalUrl } from './api'
+import { ApiClient, ApiError, apiId, externalLink, safeExternalUrl } from './api'
 import { formatCalendarDate, formatTimestamp } from './display-date'
 import { Workspace } from './Workspace'
 import { Modal } from './ui'
@@ -92,6 +92,7 @@ type CareRecommendation = {
   revision?: number | null
   status?: RecommendationStatus | null
   decision_reason?: string | null
+  needs_new_recommendation?: boolean | null
   package: LifecyclePackage | null
   selected_package?: LifecyclePackage | null
   program: LifecycleProgram | null
@@ -103,8 +104,10 @@ type CareEnrollment = {
   sessions_used: number | null
   sessions_remaining: number | null
   completed_at: string | null
-  package: LifecyclePackage | null
-  program: LifecycleProgram | null
+  package?: LifecyclePackage | null
+  program?: LifecycleProgram | null
+  package_name?: string | null
+  program_name?: string | null
 }
 type CareProgress = {
   status?: string | null
@@ -137,6 +140,47 @@ type CareContextRead = {
   progress: CareProgress | null
   progress_summary?: CareProgress | null
   current_recommendation?: CareRecommendation | null
+  mood_summary?: MoodEntry | null
+}
+type SessionPreparationRead = {
+  preparation: {
+    session_id: string
+    answers: { question: string; answer: string | null }[] | null
+    updated_at: string | null
+  } | null
+}
+type ExerciseCompletion = {
+  id: string
+  exercise_key: string
+  title: string
+  duration_seconds: number | null
+  notes: string | null
+  payload?: unknown
+  completed_at: string | null
+}
+type MoodEntry = {
+  score: number
+  log_date: string | null
+  note?: string | null
+  created_at: string | null
+}
+type ListRead<T> = T[] | { data?: T[] | { data?: T[] } | null } | null
+
+function listRows<T>(value: ListRead<T>): T[] {
+  if (Array.isArray(value)) return value
+  const data = value?.data
+  if (Array.isArray(data)) return data
+  return Array.isArray(data?.data) ? data.data : []
+}
+
+// The patient-activity endpoints are optional: a server that does not expose one answers 404.
+function notProvided(resource: CareResource<unknown>) {
+  return resource.error instanceof ApiError && resource.error.status === 404
+}
+
+function ActivityStatus({ resource, label }: { resource: CareResource<unknown>; label: string }) {
+  if (notProvided(resource)) return <p>الخادم لا يوفّر {label} حالياً.</p>
+  return <ResourceStatus resource={resource} label={label} />
 }
 type PackageOption = {
   id: string
@@ -386,14 +430,19 @@ export function LiveCareRecord({ api, navigate }: Props) {
             />
           ) : (
             ready && (
-              <section className="detail-card care-clinical-unavailable">
-                <h3>السجل الإكلينيكي غير متاح</h3>
-                <p>
-                  {client?.status === 'past'
-                    ? 'هذا عميل سابق. لا تُحمَّل التقييمات والواجبات الحالية؛ تبقى سجلات الجلسات السابقة متاحة. الإضافات الإكلينيكية الجديدة تتطلب إسناداً حالياً.'
-                    : 'لم يُعثر على عميل مسند حالياً. البيانات والإضافات الإكلينيكية الحالية غير متاحة.'}
-                </p>
-              </section>
+              <>
+                {session && (
+                  <SessionPreparationCard api={api} session={session} timezone={timezone} />
+                )}
+                <section className="detail-card care-clinical-unavailable">
+                  <h3>السجل الإكلينيكي غير متاح</h3>
+                  <p>
+                    {client?.status === 'past'
+                      ? 'هذا عميل سابق. لا تُحمَّل التقييمات والواجبات الحالية؛ تبقى سجلات الجلسات السابقة متاحة. الإضافات الإكلينيكية الجديدة تتطلب إسناداً حالياً.'
+                      : 'لم يُعثر على عميل مسند حالياً. البيانات والإضافات الإكلينيكية الحالية غير متاحة.'}
+                  </p>
+                </section>
+              </>
             )
           )}
           {sessions.data?.status_log.length ? (
@@ -793,6 +842,17 @@ function RecommendationDetails({ recommendation }: { recommendation: CareRecomme
   )
 }
 
+function NeedsNewRecommendation() {
+  return (
+    <div className="clinical-flag">
+      <p>
+        رفض المريض الباقة المرشحة ولا توجد باقة بديلة متاحة له. يلزم إصدار توصية جديدة من نموذج
+        التشخيص والباقة في الجلسة المكتملة.
+      </p>
+    </div>
+  )
+}
+
 function RecommendationEditor({
   api,
   session,
@@ -867,7 +927,8 @@ function RecommendationEditor({
   }, [packageOptions.data])
 
   const contextReady = !!context && !careContext.loading && !careContext.error
-  const eligible = session.status === 'completed' && session.is_initial
+  const needsNew = current?.needs_new_recommendation === true
+  const eligible = session.status === 'completed' && (session.is_initial || needsNew)
   const canCompose = ready && contextReady && eligible && !mutation.disabled
   const categoryOptions = fixedCategoryId && diagnosisCategory ? [diagnosisCategory] : categoryChoices
   const selectedCategory = categoryOptions.find((category) => category.id === safeCategoryId) ?? null
@@ -886,7 +947,7 @@ function RecommendationEditor({
     setDiagnosisNote(context?.diagnosis?.note ?? '')
     setNote(current?.note ?? '')
     setCategoryId(fixedCategoryId ?? '')
-    setPackageId(current?.package?.id ?? '')
+    setPackageId(needsNew ? '' : (current?.package?.id ?? ''))
     setFormError('')
     setEditing(true)
   }
@@ -960,6 +1021,7 @@ function RecommendationEditor({
           ) : (
             <p>لا توجد توصية حالية.</p>
           )}
+          {needsNew && <NeedsNewRecommendation />}
           {!eligible && (
             <p>إنشاء أو استبدال التوصية العلاجية متاح بعد الجلسة الأولى المكتملة فقط.</p>
           )}
@@ -969,7 +1031,11 @@ function RecommendationEditor({
               disabled={!canCompose || editing}
               onClick={startEditing}
             >
-              {current ? 'Edit recommendation' : 'Create recommendation'}
+              {needsNew
+                ? 'إصدار توصية جديدة'
+                : current
+                  ? 'Edit recommendation'
+                  : 'Create recommendation'}
             </button>
           )}
         </>
@@ -1129,16 +1195,21 @@ function CareContextPanel({
           ) : (
             <p>لا توجد توصية حالية.</p>
           )}
+          {context.recommendation?.needs_new_recommendation === true && <NeedsNewRecommendation />}
           <h4>الباقة والبرنامج والاشتراك</h4>
           {enrollment ? (
             <dl>
               <div>
                 <dt>Program</dt>
-                <dd>{enrollment.program?.name || 'غير متاح'}</dd>
+                <dd>{enrollment.program?.name || enrollment.program_name || 'غير متاح'}</dd>
               </div>
               <div>
                 <dt>Package</dt>
-                <dd>{enrollment.package ? packageLabel(enrollment.package) : 'غير متاح'}</dd>
+                <dd>
+                  {enrollment.package
+                    ? packageLabel(enrollment.package)
+                    : enrollment.package_name || 'غير متاح'}
+                </dd>
               </div>
               <div>
                 <dt>Enrollment</dt>
@@ -1177,8 +1248,8 @@ function CareContextPanel({
           <h4>ملخص التقدم</h4>
           {progress ? (
             <p>
-              {progress.status || 'progress'} · modules {completedModules ?? 'غير متاح'} /{' '}
-              {totalModules ?? 'غير متاح'}
+              {progress.status || 'progress'} · modules {completedModules ?? 'غير متاح'}
+              {totalModules != null ? ` / ${totalModules}` : ' completed'}
               {progressPercent != null ? ` · ${progressPercent}%` : ''}
             </p>
           ) : (
@@ -1187,6 +1258,199 @@ function CareContextPanel({
         </>
       )}
     </section>
+  )
+}
+
+function SessionPreparationCard({
+  api,
+  session,
+  timezone,
+}: {
+  api: ApiClient
+  session: CareSession
+  timezone: string
+}) {
+  const preparation = useCareResource<SessionPreparationRead>(
+    api,
+    `/sessions/${apiId(session.id)}/preparation`,
+  )
+  const loaded = !!preparation.data && !preparation.loading && !preparation.error
+  const saved = preparation.data?.preparation ?? null
+  const answers = saved?.answers ?? []
+  return (
+    <section className="detail-card notes-card care-session-preparation">
+      <h3>تحضير المريض للجلسة</h3>
+      <p className="section-caption">إجابات يكتبها المريض قبل الجلسة؛ للقراءة فقط.</p>
+      <ActivityStatus resource={preparation} label="تحضير الجلسة" />
+      {answers.map((item, index) => (
+        <div key={index} className="previous-note">
+          <span>
+            <strong>{item.question}</strong>
+            <p>{item.answer || 'لا يوجد رد'}</p>
+          </span>
+        </div>
+      ))}
+      {saved && answers.length > 0 && (
+        <small>
+          آخر تحديث: {formatTimestamp(saved.updated_at, timezone) || 'التاريخ غير متاح'}
+        </small>
+      )}
+      {loaded && !answers.length && <p>لم يرسل المريض تحضيراً لهذه الجلسة.</p>}
+    </section>
+  )
+}
+
+const worksheetLabels: Record<string, string[]> = {
+  thought_record: ['الموقف', 'الفكرة التلقائية', 'الدليل المعاكس', 'إعادة الصياغة'],
+  weekly_goal: [
+    'النشاط الذي أريد القيام به',
+    'اليوم والوقت',
+    'المكان',
+    'ما الذي يساعدني على الالتزام؟',
+  ],
+  daily_activity: ['النشاط', 'متى وأين؟', 'كيف شعرت بعد النشاط؟'],
+}
+const worksheetCompletion: Record<string, string> = { yes: 'نعم', partial: 'جزئيًا', no: 'لا' }
+
+// Labelled fields of a worksheet.v1 payload; null means "show the notes text instead".
+function worksheetFields(payload: unknown): { label: string; value: string }[] | null {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null
+  const sheet = payload as Record<string, unknown>
+  const labels = typeof sheet.kind === 'string' ? worksheetLabels[sheet.kind] : undefined
+  const answers = sheet.answers
+  if (
+    sheet.schema !== 'worksheet.v1' ||
+    !labels ||
+    !Array.isArray(answers) ||
+    !answers.length ||
+    answers.length > labels.length ||
+    answers.some((answer) => typeof answer !== 'string')
+  )
+    return null
+  const fields = (answers as string[]).map((answer, index) => ({
+    label: labels[index],
+    value: answer.trim() || 'لا يوجد رد',
+  }))
+  const scales: [string, unknown][] = [
+    ['الاستعداد قبل النشاط', sheet.willingness_before],
+    ['المزاج قبل', sheet.mood_before],
+    ['المزاج بعد', sheet.mood_after],
+  ]
+  for (const [label, score] of scales)
+    if (typeof score === 'number' && Number.isInteger(score) && score >= 1 && score <= 5)
+      fields.push({ label, value: `${score} / 5` })
+  const completion =
+    typeof sheet.completion === 'string' ? worksheetCompletion[sheet.completion] : undefined
+  if (completion) fields.push({ label: 'الإتمام', value: completion })
+  return fields
+}
+
+function durationLabel(seconds: number | null) {
+  if (seconds == null) return 'المدة غير مسجلة'
+  const minutes = Math.floor(seconds / 60)
+  const rest = seconds % 60
+  return minutes ? `${minutes} د${rest ? ` ${rest} ث` : ''}` : `${rest} ث`
+}
+
+function MoodSparkline({ entries }: { entries: MoodEntry[] }) {
+  if (entries.length < 2) return null
+  const step = 100 / (entries.length - 1)
+  // Mood scores are 1..10 on the server.
+  const points = entries
+    .map((item, index) => {
+      const score = Math.min(10, Math.max(1, item.score))
+      return `${(index * step).toFixed(2)},${(22 - ((score - 1) / 9) * 20).toFixed(2)}`
+    })
+    .join(' ')
+  return (
+    <svg
+      className="care-mood-sparkline"
+      viewBox="0 0 100 24"
+      preserveAspectRatio="none"
+      role="img"
+      aria-label={`منحنى المزاج لآخر ${entries.length} تسجيلات`}
+    >
+      <polyline points={points} fill="none" stroke="currentColor" vectorEffect="non-scaling-stroke" />
+    </svg>
+  )
+}
+
+function PatientActivity({
+  api,
+  base,
+  latestMood,
+  timezone,
+}: {
+  api: ApiClient
+  base: string
+  latestMood: MoodEntry | null
+  timezone: string
+}) {
+  const mood = useCareResource<ListRead<MoodEntry>>(api, `${base}/mood?days=30`)
+  const exercises = useCareResource<ExerciseCompletion[]>(
+    api,
+    `${base}/exercises?per_page=100`,
+    'pages',
+  )
+  const moodLoaded = mood.data != null && !mood.loading && !mood.error
+  const exercisesLoaded = exercises.data != null && !exercises.loading && !exercises.error
+  const moodRows = listRows(mood.data)
+  const exerciseRows = exercises.data ?? []
+  return (
+    <>
+      <section className="detail-card notes-card care-mood-history">
+        <h3>سجل المزاج</h3>
+        <p className="section-caption">تسجيلات المريض خلال آخر 30 يوماً، على مقياس من 1 إلى 10.</p>
+        {latestMood && (
+          <p>
+            آخر مزاج مسجل: {latestMood.score} / 10 ·{' '}
+            {formatCalendarDate(latestMood.log_date) ||
+              formatTimestamp(latestMood.created_at, timezone) ||
+              'التاريخ غير متاح'}
+          </p>
+        )}
+        <ActivityStatus resource={mood} label="سجل المزاج" />
+        <MoodSparkline entries={moodRows} />
+        {[...moodRows].reverse().map((item, index) => (
+          <div key={`${item.created_at ?? item.log_date}-${index}`} className="previous-note">
+            <span>
+              <strong>{item.score} / 10</strong>
+              <small>
+                {formatCalendarDate(item.log_date) ||
+                  formatTimestamp(item.created_at, timezone) ||
+                  'التاريخ غير متاح'}
+              </small>
+              {item.note && <p>{item.note}</p>}
+            </span>
+          </div>
+        ))}
+        {moodLoaded && !moodRows.length && <p>لم يسجل المريض مزاجه خلال آخر 30 يوماً.</p>}
+      </section>
+      <section className="detail-card notes-card care-exercise-history">
+        <h3>التمارين المستقلة المنجزة</h3>
+        <p className="section-caption">
+          تمارين أنجزها المريض خارج وحدات البرنامج (تنفس، تأمل، أوراق عمل)؛ للقراءة فقط.
+        </p>
+        <ActivityStatus resource={exercises} label="سجل التمارين" />
+        {exerciseRows.map((item) => (
+          <div key={item.id} className="previous-note">
+            <span>
+              <strong>{item.title || item.exercise_key}</strong>
+              <small>
+                {formatTimestamp(item.completed_at, timezone) || 'التاريخ غير متاح'} ·{' '}
+                {durationLabel(item.duration_seconds)}
+              </small>
+              {worksheetFields(item.payload)?.map((field) => (
+                <p key={field.label}>
+                  <b>{field.label}:</b> {field.value}
+                </p>
+              )) ?? (item.notes && <p>{item.notes}</p>)}
+            </span>
+          </div>
+        ))}
+        {exercisesLoaded && !exerciseRows.length && <p>لم ينجز المريض تمارين مستقلة بعد.</p>}
+      </section>
+    </>
   )
 }
 
@@ -1314,7 +1578,14 @@ function ClinicalEditor({
         </section>
       </aside>
       <div className="detail-content">
+        {session && <SessionPreparationCard api={api} session={session} timezone={timezone} />}
         <CareContextPanel resource={careContext} timezone={timezone} />
+        <PatientActivity
+          api={api}
+          base={base}
+          latestMood={careContext.data?.mood_summary ?? null}
+          timezone={timezone}
+        />
         <section className="detail-card notes-card">
           <h3>{tab === 'before' ? 'الملاحظات السابقة' : 'ملاحظة جديدة'}</h3>
           <p className="section-caption">
@@ -1401,6 +1672,9 @@ function ClinicalEditor({
                           : 'Available'}
                     </small>
                     {module.homework_prompt && <p>{module.homework_prompt}</p>}
+                    {module.homework_prompt && !module.homework && (
+                      <small>لم يسلّم المريض إجابة هذا الواجب بعد.</small>
+                    )}
                     {module.homework && (
                       <div>
                         <strong>الواجبات المسلَّمة</strong>

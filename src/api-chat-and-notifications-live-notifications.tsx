@@ -30,6 +30,7 @@ const LABELS: Record<string, string> = {
   session_booked: 'حُجزت جلسة',
   session_reminder: 'تذكير بجلسة',
   session_status_changed: 'تغيّرت حالة الجلسة',
+  session_missed: 'لم تنعقد الجلسة في موعدها',
   reschedule_requested: 'طُلبت إعادة جدولة الجلسة',
   reschedule_approved: 'اعتُمدت إعادة الجدولة',
   reschedule_rejected: 'رُفضت إعادة الجدولة',
@@ -50,12 +51,15 @@ const LABELS: Record<string, string> = {
   document_submitted: 'سُلّم مستند',
   document_reviewed: 'رُوجع المستند',
   session_recommendation: 'تتوفر توصية جلسة',
+  recommendation_no_alternative: 'رُفضت التوصية ولا بديل متاح — يلزم إصدار توصية جديدة',
   support_reply: 'يتوفر رد من الدعم',
   parallel_layer_updated: 'حُدّثت خطة الرعاية',
   emergency_contact_requested: 'طُلب تواصل طارئ',
 }
 function notificationKind(item: StoredNotification) {
-  return item.data && typeof item.data.kind === 'string' ? item.data.kind : ''
+  if (!item.data) return ''
+  if (typeof item.data.kind === 'string') return item.data.kind
+  return item.data.type === 'session_missed' ? 'session_missed' : ''
 }
 function destination(item: StoredNotification): string | null {
   const kind = notificationKind(item)
@@ -84,6 +88,16 @@ function destination(item: StoredNotification): string | null {
     ].includes(kind)
   )
     return '/sessions'
+  if (kind === 'recommendation_no_alternative' || kind === 'session_missed') {
+    // Opens the session itself (for a rejected recommendation, its form issues the replacement).
+    try {
+      return typeof item.data.session_id === 'string'
+        ? `/sessions/upcoming?id=${apiId(item.data.session_id)}`
+        : '/sessions'
+    } catch {
+      return '/sessions'
+    }
+  }
   if (kind === 'therapist_switch') {
     // Opens the decision inbox on the very request this notification is about.
     try {

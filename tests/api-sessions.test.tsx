@@ -876,6 +876,33 @@ describe('live therapist sessions and clinical records', () => {
     expect(screen.getByText(/modules 8 \/ 8 · 100%/)).toBeInTheDocument()
   })
 
+  it('reads the flat enrollment names and module count the backend returns', async () => {
+    const state = await harness({
+      override: (call) =>
+        call.path === `/therapists/clients/${patientId}/care-context`
+          ? json(
+              careContextFixture({
+                active_enrollment: {
+                  id: moduleId,
+                  status: 'active',
+                  program_name: 'Anxiety program',
+                  package_name: 'Core 8',
+                  sessions_total: 8,
+                  sessions_used: 2,
+                  sessions_remaining: 6,
+                  completed_at: null,
+                },
+                progress_summary: { completed_modules: 3 },
+              }),
+            )
+          : undefined,
+    })
+    render(<SessionDetails api={state.api} navigate={vi.fn()} />)
+    expect(await screen.findByText('Anxiety program')).toBeInTheDocument()
+    expect(screen.getByText('Core 8')).toBeInTheDocument()
+    expect(screen.getByText(/modules 3 completed/)).toBeInTheDocument()
+  })
+
   it('shows care-context permission errors and blocks composer/package option access', async () => {
     const state = await harness({
       session: { status: 'completed', is_initial: true },
@@ -1187,6 +1214,18 @@ describe('canonical timing and safe meeting controls', () => {
     expect(careDate(value, 'Asia/Riyadh')).toContain('01:00')
     expect(careCategory({ ...value, status: 'completed' }, 'Asia/Riyadh')).toBe('Previous')
   })
+  it('files a missed session under previous even on its own day and offers no actions', async () => {
+    const value = { ...canonical, status: 'missed' as const, starts_at: '2026-01-01T22:00:00Z' }
+    expect(careCategory(value, 'Asia/Riyadh', Date.parse('2026-01-02T01:00:00Z'))).toBe('Previous')
+    expect(careCategory(value, 'Asia/Riyadh', Date.parse('2025-12-01T00:00:00Z'))).toBe('Previous')
+    const state = await harness({ session: { status: 'missed' } })
+    render(<SessionDetails api={state.api} navigate={vi.fn()} />)
+    expect(await screen.findByText('لم تنعقد')).toBeInTheDocument()
+    for (const name of [/Confirm session/, /Complete session/, /Reschedule/, /Cancel/])
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Join meeting unavailable' })).toBeDisabled()
+    expect(state.writes()).toHaveLength(0)
+  })
   it('formats the server-local fallback without shifting it or exposing invalid timestamps', () => {
     const value = {
       ...canonical,
@@ -1208,5 +1247,199 @@ describe('canonical timing and safe meeting controls', () => {
       expect(careMeetingUrl({ ...canonical, link: value })).toBeNull()
     expect(careMeetingUrl({ ...canonical, status: 'pending' })).toBeNull()
     expect(careMeetingUrl({ ...canonical, status: 'completed' })).toBeNull()
+  })
+})
+
+describe('patient activity surfaced to the therapist', () => {
+  const rejectedContext = careContextFixture({
+    diagnosis: {
+      id: moduleId,
+      status: 'active',
+      severity_text: 'moderate',
+      note: null,
+      created_at: '2025-01-02T00:00:00Z',
+      category: depressionCategory,
+    },
+    current_recommendation: {
+      id: secondId,
+      status: 'rejected',
+      needs_new_recommendation: true,
+      note: 'Start the depression program',
+      decision_reason: 'Too expensive',
+      package: depressionPackage,
+      selected_package: null,
+      program: { id: secondId, name: 'Depression program' },
+    },
+  })
+
+  it('treats missing activity endpoints as unavailable without raising alerts', async () => {
+    const state = await harness()
+    render(<SessionDetails api={state.api} navigate={vi.fn()} />)
+    expect(await screen.findByText('الخادم لا يوفّر تحضير الجلسة حالياً.')).toBeInTheDocument()
+    expect(await screen.findByText('الخادم لا يوفّر سجل المزاج حالياً.')).toBeInTheDocument()
+    expect(await screen.findByText('الخادم لا يوفّر سجل التمارين حالياً.')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expectNoPatientActions(state.calls)
+  })
+
+  it('shows session preparation, mood history, exercises and homework answers read-only', async () => {
+    const state = await harness({
+      override: (call) => {
+        if (call.path === `/sessions/${sessionId}/preparation`)
+          return json({
+            preparation: {
+              session_id: sessionId,
+              answers: [{ question: 'What do you want to discuss?', answer: 'Sleep problems' }],
+              updated_at: '2025-01-03T08:00:00Z',
+            },
+          })
+        if (call.path === `/therapists/clients/${patientId}/mood?days=30`)
+          return json({
+            data: [
+              { score: 3, log_date: '2025-01-01', note: null, created_at: '2025-01-01T08:00:00Z' },
+              { score: 7, log_date: '2025-01-02', note: 'Better day', created_at: '2025-01-02T08:00:00Z' },
+            ],
+          })
+        if (call.path === `/therapists/clients/${patientId}/exercises?per_page=100&page=1`)
+          return json({
+            data: [
+              {
+                id: contentId,
+                exercise_key: 'breathing_478',
+                title: 'Breathing 4-7-8',
+                duration_seconds: 185,
+                notes: 'Felt calmer',
+                completed_at: '2025-01-02T09:00:00Z',
+              },
+              {
+                id: 'worksheet-1',
+                exercise_key: 'worksheet_daily_activity',
+                title: 'Daily activity',
+                duration_seconds: null,
+                notes: 'Raw worksheet text',
+                payload: {
+                  schema: 'worksheet.v1',
+                  kind: 'daily_activity',
+                  answers: ['Evening walk'],
+                  mood_before: 2,
+                  willingness_before: 3,
+                  mood_after: 4,
+                  completion: 'partial',
+                },
+                completed_at: '2025-01-03T09:00:00Z',
+              },
+              {
+                id: 'worksheet-2',
+                exercise_key: 'other',
+                title: 'Other sheet',
+                duration_seconds: null,
+                notes: 'Unknown schema notes',
+                payload: { schema: 'journal.v2', text: 'hidden' },
+                completed_at: '2025-01-04T09:00:00Z',
+              },
+            ],
+            pagination: { current_page: 1, last_page: 1, per_page: 100, total: 3 },
+          })
+        if (call.path === `/therapists/clients/${patientId}/care-context`)
+          return json(
+            careContextFixture({
+              mood_summary: { score: 7, log_date: '2025-01-02', created_at: '2025-01-02T08:00:00Z' },
+            }),
+          )
+        return undefined
+      },
+    })
+    render(<SessionDetails api={state.api} navigate={vi.fn()} />)
+    expect(await screen.findByText('What do you want to discuss?')).toBeInTheDocument()
+    expect(screen.getByText('Sleep problems')).toBeInTheDocument()
+    expect(await screen.findByText('Better day')).toBeInTheDocument()
+    expect(screen.getByText('3 / 10')).toBeInTheDocument()
+    expect(screen.getByText(/آخر مزاج مسجل: 7 \/ 10/)).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'منحنى المزاج لآخر 2 تسجيلات' })).toBeInTheDocument()
+    expect(await screen.findByText('Breathing 4-7-8')).toBeInTheDocument()
+    expect(screen.getByText(/3 د 5 ث/)).toBeInTheDocument()
+    expect(screen.getByText('Felt calmer')).toBeInTheDocument()
+    expect(screen.getByText('النشاط:').parentElement).toHaveTextContent('النشاط: Evening walk')
+    expect(screen.getByText('المزاج بعد:').parentElement).toHaveTextContent('4 / 5')
+    expect(screen.getByText('الإتمام:').parentElement).toHaveTextContent('جزئيًا')
+    expect(screen.queryByText('Raw worksheet text')).not.toBeInTheDocument()
+    expect(screen.getByText('Unknown schema notes')).toBeInTheDocument()
+    expect(await screen.findByText(/Actual patient response/)).toBeInTheDocument()
+    expect(state.writes()).toHaveLength(0)
+  })
+
+  it('keeps the session preparation readable for a former client session', async () => {
+    const state = await harness({
+      past: true,
+      session: { status: 'completed' },
+      override: (call) =>
+        call.path === `/sessions/${sessionId}/preparation`
+          ? json({
+              preparation: {
+                session_id: sessionId,
+                answers: [{ question: 'Main concern?', answer: 'Work stress' }],
+                updated_at: '2025-01-03T08:00:00Z',
+              },
+            })
+          : undefined,
+    })
+    render(<SessionDetails api={state.api} navigate={vi.fn()} />)
+    expect(await screen.findByText('Main concern?')).toBeInTheDocument()
+    expect(screen.getByText('Work stress')).toBeInTheDocument()
+    expect(state.calls.some((call) => call.path.endsWith('/mood?days=30'))).toBe(false)
+  })
+
+  it('shows explicit empty states when the patient has no activity', async () => {
+    const state = await harness({
+      override: (call) => {
+        if (call.path === `/sessions/${sessionId}/preparation`) return json({ preparation: null })
+        if (
+          call.path === `/therapists/clients/${patientId}/mood?days=30` ||
+          call.path === `/therapists/clients/${patientId}/exercises?per_page=100&page=1`
+        )
+          return json({
+            data: [],
+            pagination: { current_page: 1, last_page: 1, per_page: 100, total: 0 },
+          })
+        return undefined
+      },
+    })
+    render(<SessionDetails api={state.api} navigate={vi.fn()} />)
+    expect(await screen.findByText('لم يرسل المريض تحضيراً لهذه الجلسة.')).toBeInTheDocument()
+    expect(await screen.findByText('لم يسجل المريض مزاجه خلال آخر 30 يوماً.')).toBeInTheDocument()
+    expect(await screen.findByText('لم ينجز المريض تمارين مستقلة بعد.')).toBeInTheDocument()
+  })
+
+  it('lets the therapist issue a new lifecycle recommendation after a rejection with no alternative', async () => {
+    let issued = false
+    const state = await harness({
+      session: { status: 'completed', is_initial: false },
+      override: (call) =>
+        call.path === `/therapists/clients/${patientId}/care-context` && !issued
+          ? json(rejectedContext)
+          : undefined,
+    })
+    render(<SessionDetails api={state.api} navigate={vi.fn()} />)
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'إصدار توصية جديدة' })).toBeEnabled(),
+    )
+    expect(screen.getAllByText(/ولا توجد باقة بديلة متاحة له/).length).toBeGreaterThan(0)
+    await userEvent.click(screen.getByRole('button', { name: 'إصدار توصية جديدة' }))
+    const packages = await screen.findByRole('combobox', { name: 'Package' })
+    await waitFor(() => expect(within(packages).getAllByRole('option').length).toBeGreaterThan(1))
+    expect(packages).toHaveValue('')
+    await userEvent.selectOptions(packages, alternativePackageId)
+    issued = true
+    await userEvent.click(screen.getByRole('button', { name: 'Save recommendation' }))
+    await waitFor(() =>
+      expect(state.writes()).toEqual([
+        expect.objectContaining({
+          path: `/sessions/${sessionId}/recommendation`,
+          method: 'POST',
+          body: expect.objectContaining({ package_id: alternativePackageId }),
+        }),
+      ]),
+    )
+    expect(state.calls.some((call) => call.method === 'PUT')).toBe(false)
   })
 })

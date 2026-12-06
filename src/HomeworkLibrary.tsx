@@ -1,10 +1,15 @@
 import { useState } from 'react'
 import { asset } from './assets'
-import { ApiClient } from './api'
+import { ApiClient, apiId } from './api'
 import { DesignIcon, Workspace } from './Workspace'
 import { DeleteTemplateDialog } from './DeleteTemplateDialog'
 import { Modal } from './ui'
-import { useCareResource, type CareContent } from './api-sessions-and-clinical-support'
+import {
+  MutationStatus,
+  useCareMutation,
+  useCareResource,
+  type CareContent,
+} from './api-sessions-and-clinical-support'
 
 type HomeworkLibraryProps = { navigate: (path: string) => void; api?: ApiClient }
 type LibraryVariant = 'empty' | 'list' | 'published' | 'preview' | 'no-patients'
@@ -95,12 +100,14 @@ const liveTypeLabels: Record<CareContent['content_type'], string> = {
   link: 'رابط',
 }
 
-// The therapist API creates content from a client's clinical record (an initial
-// patient is required), so this entry lists the server library read-only and
-// routes creation to that working flow instead of claiming it is unsupported.
+// Lists the server library; create/edit open the wizard and delete goes to
+// /therapists/content. Assigning to a client stays in that client's clinical record.
 function LiveHomeworkLibrary({ navigate, api }: { navigate: (path: string) => void; api: ApiClient }) {
   const library = useCareResource<CareContent[]>(api, '/therapists/content?per_page=100', 'content')
   const items = library.data ?? []
+  const mutation = useCareMutation(api, library.reload)
+  const [deleting, setDeleting] = useState<CareContent | null>(null)
+  const canWrite = !!library.data && !library.loading && !library.error && !mutation.disabled
   return (
     <Workspace
       title={
@@ -117,7 +124,8 @@ function LiveHomeworkLibrary({ navigate, api }: { navigate: (path: string) => vo
       <div className="r5-homework r5-variant-list">
         <header className="r5-hw-header">
           <h2>مكتبة الواجبات</h2>
-          <p>المحتوى الذي أنشأته وأسندته لعملائك. الإنشاء والإسناد يتمّان من السجل السريري للعميل.</p>
+          <p>المحتوى الذي أنشأته وأسندته لعملائك. الإسناد لعميل يتمّ من سجله السريري.</p>
+          <MutationStatus mutation={mutation} refreshed={!library.loading} />
         </header>
         {library.error ? (
           <section className="r5-hw-empty" aria-label="تعذّر تحميل المكتبة">
@@ -146,6 +154,23 @@ function LiveHomeworkLibrary({ navigate, api }: { navigate: (path: string) => vo
                       <DesignIcon name="dashboard-imgSquareUserCheck.svg" />
                       {count === 0 ? 'غير مُسند' : `مُسند إلى ${count}`}
                     </span>
+                    <button
+                      type="button"
+                      className="soft-button"
+                      aria-label={`تعديل ${item.title}`}
+                      onClick={() => navigate(`/homework/create?id=${apiId(item.id)}`)}
+                    >
+                      تعديل
+                    </button>
+                    <button
+                      type="button"
+                      className="soft-button"
+                      aria-label={`حذف ${item.title}`}
+                      disabled={!canWrite}
+                      onClick={() => setDeleting(item)}
+                    >
+                      حذف
+                    </button>
                   </span>
                 </div>
               )
@@ -154,15 +179,30 @@ function LiveHomeworkLibrary({ navigate, api }: { navigate: (path: string) => vo
         ) : (
           <section className="r5-hw-empty" aria-label="مكتبة فارغة">
             <h3>لا يوجد محتوى بعد</h3>
-            <p>أنشئ أول واجب من السجل السريري لأحد عملائك ليظهر هنا.</p>
+            <p>أنشئ أول واجب ليظهر هنا، ثم أسنده لعميل من سجله السريري.</p>
           </section>
         )}
         {!library.error && (
-          <button type="button" className="r5-hw-cta" onClick={() => navigate('/clients')}>
-            <PlusIcon /> إنشاء واجب من سجل عميل
+          <button type="button" className="r5-hw-cta" onClick={() => navigate('/homework/create')}>
+            <PlusIcon /> إنشاء واجب جديد
           </button>
         )}
       </div>
+      {deleting && (
+        <DeleteTemplateDialog
+          templateName={deleting.title}
+          assignedCount={deleting.assigned_patients?.length || undefined}
+          onClose={() => setDeleting(null)}
+          onDelete={() => {
+            const id = apiId(deleting.id)
+            setDeleting(null)
+            void mutation.run(`/therapists/content/${id}`, undefined, {
+              method: 'DELETE',
+              success: 'حُذف المحتوى من المكتبة.',
+            })
+          }}
+        />
+      )}
     </Workspace>
   )
 }
