@@ -427,14 +427,19 @@ export function LiveCareRecord({ api, navigate }: Props) {
             />
           ) : (
             ready && (
-              <section className="detail-card care-clinical-unavailable">
-                <h3>السجل الإكلينيكي غير متاح</h3>
-                <p>
-                  {client?.status === 'past'
-                    ? 'هذا عميل سابق. لا تُحمَّل التقييمات والواجبات الحالية؛ تبقى سجلات الجلسات السابقة متاحة. الإضافات الإكلينيكية الجديدة تتطلب إسناداً حالياً.'
-                    : 'لم يُعثر على عميل مسند حالياً. البيانات والإضافات الإكلينيكية الحالية غير متاحة.'}
-                </p>
-              </section>
+              <>
+                {session && (
+                  <SessionPreparationCard api={api} session={session} timezone={timezone} />
+                )}
+                <section className="detail-card care-clinical-unavailable">
+                  <h3>السجل الإكلينيكي غير متاح</h3>
+                  <p>
+                    {client?.status === 'past'
+                      ? 'هذا عميل سابق. لا تُحمَّل التقييمات والواجبات الحالية؛ تبقى سجلات الجلسات السابقة متاحة. الإضافات الإكلينيكية الجديدة تتطلب إسناداً حالياً.'
+                      : 'لم يُعثر على عميل مسند حالياً. البيانات والإضافات الإكلينيكية الحالية غير متاحة.'}
+                  </p>
+                </section>
+              </>
             )
           )}
           {sessions.data?.status_log.length ? (

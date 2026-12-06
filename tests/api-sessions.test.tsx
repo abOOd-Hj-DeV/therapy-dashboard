@@ -1297,6 +1297,27 @@ describe('patient activity surfaced to the therapist', () => {
     expect(state.writes()).toHaveLength(0)
   })
 
+  it('keeps the session preparation readable for a former client session', async () => {
+    const state = await harness({
+      past: true,
+      session: { status: 'completed' },
+      override: (call) =>
+        call.path === `/sessions/${sessionId}/preparation`
+          ? json({
+              preparation: {
+                session_id: sessionId,
+                answers: [{ question: 'Main concern?', answer: 'Work stress' }],
+                updated_at: '2025-01-03T08:00:00Z',
+              },
+            })
+          : undefined,
+    })
+    render(<SessionDetails api={state.api} navigate={vi.fn()} />)
+    expect(await screen.findByText('Main concern?')).toBeInTheDocument()
+    expect(screen.getByText('Work stress')).toBeInTheDocument()
+    expect(state.calls.some((call) => call.path.endsWith('/mood?days=30'))).toBe(false)
+  })
+
   it('shows explicit empty states when the patient has no activity', async () => {
     const state = await harness({
       override: (call) => {
