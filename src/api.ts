@@ -52,7 +52,7 @@ export class ApiError extends Error {
       upload_size: 'يتجاوز الملف المرفوع الحجم المسموح.',
       chat_empty: 'الرسالة فارغة.',
       chat_text_too_long: 'يتجاوز نص الرسالة الطول المسموح.',
-      report_session_cancelled: 'لا يمكن كتابة تقرير لجلسة ملغاة.',
+      report_session_cancelled: 'لا يمكن كتابة تقرير لجلسة ملغاة أو لم تنعقد.',
       report_session_unconfirmed: 'أكّد الموعد قبل كتابة التقرير.',
       slot_past: 'وقت الموعد المختار مضى.',
       slot_invalid_local: 'الوقت المختار غير صالح في منطقتك الزمنية.',

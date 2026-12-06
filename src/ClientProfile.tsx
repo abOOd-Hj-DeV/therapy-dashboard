@@ -242,7 +242,7 @@ function ClientProfileContent({ api, navigate, patientId }: Props & { patientId:
                 >
                   <span className="client-profile-session-mark" aria-hidden="true"><DesignIcon name="part2-07-imgCalendarAlt.svg" /></span>
                   <span className="client-profile-session-copy"><strong>{session.is_initial ? 'استشارة أولية' : 'جلسة علاج'}</strong><small>{careDate(session, timezone)} · {session.medium}</small></span>
-                  <span className="client-profile-session-status">{session.status}</span>
+                  <span className="client-profile-session-status">{session.status === 'missed' ? 'لم تنعقد' : session.status}</span>
                 </button>
               ))}
             </div>
