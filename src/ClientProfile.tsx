@@ -32,6 +32,14 @@ type NotesRead = {
   notes: { id: string; body: string; created_at: string | null }[]
   session_reports: { session_id: string; session_date: string | null; summary: string }[]
 }
+type CareContextRead = {
+  active_enrollment?: { status: string; program_name?: string | null; package_name?: string | null } | null
+  subscription?: {
+    verification_status: string | null
+    start_date: string | null
+    end_date: string | null
+  } | null
+}
 type Tab = 'overview' | 'sessions' | 'notes' | 'content'
 type Props = { api: ApiClient; navigate: (path: string) => void }
 
@@ -72,6 +80,9 @@ function ClientProfileContent({ api, navigate, patientId }: Props & { patientId:
   const base = `/therapists/clients/${patientId}`
   const profile = useCareResource<ClientRead>(api, active ? base : null)
   const notes = useCareResource<NotesRead>(api, active && tab === 'notes' ? `${base}/notes` : null)
+  const care = useCareResource<CareContextRead>(api, active ? `${base}/care-context` : null)
+  const enrollment = care.data?.active_enrollment
+  const subscription = care.data?.subscription
   const content = useCareResource<CareContent[]>(
     api,
     active && tab === 'content' ? `/therapists/content?patient_id=${patientId}&per_page=100` : null,
@@ -132,7 +143,31 @@ function ClientProfileContent({ api, navigate, patientId }: Props & { patientId:
           <h3>معلومات التواصل</h3>
           <p className="client-profile-unavailable">Contact details are not supplied by the therapist API.</p>
           <h3>Subscription</h3>
-          <p className="client-profile-unavailable">Subscription details are not supplied by the therapist API.</p>
+          {care.error ? (
+            <p className="client-profile-unavailable">تعذّر تحميل بيانات الاشتراك.</p>
+          ) : !care.data ? (
+            <p className="client-profile-unavailable">
+              {active ? 'جارٍ تحميل بيانات الاشتراك…' : 'بيانات الاشتراك غير متاحة لهذا العميل.'}
+            </p>
+          ) : !enrollment && !subscription ? (
+            <p className="client-profile-unavailable">لا يوجد برنامج أو اشتراك حالي.</p>
+          ) : (
+            <>
+              {enrollment && (
+                <p className="client-profile-unavailable">
+                  {enrollment.program_name || 'برنامج'}
+                  {enrollment.package_name ? ` · ${enrollment.package_name}` : ''} · {enrollment.status}
+                </p>
+              )}
+              {subscription && (
+                <p className="client-profile-unavailable">
+                  {subscription.verification_status || 'الحالة غير متاحة'} ·{' '}
+                  {formatCalendarDate(subscription.start_date) || 'بدء غير متاح'} →{' '}
+                  {formatCalendarDate(subscription.end_date) || 'انتهاء غير متاح'}
+                </p>
+              )}
+            </>
+          )}
         </aside>
         <div className="client-profile-content">
           <div className="client-profile-tabs" role="tablist" aria-label="Client profile sections">

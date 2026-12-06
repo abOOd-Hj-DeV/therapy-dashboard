@@ -876,6 +876,33 @@ describe('live therapist sessions and clinical records', () => {
     expect(screen.getByText(/modules 8 \/ 8 · 100%/)).toBeInTheDocument()
   })
 
+  it('reads the flat enrollment names and module count the backend returns', async () => {
+    const state = await harness({
+      override: (call) =>
+        call.path === `/therapists/clients/${patientId}/care-context`
+          ? json(
+              careContextFixture({
+                active_enrollment: {
+                  id: moduleId,
+                  status: 'active',
+                  program_name: 'Anxiety program',
+                  package_name: 'Core 8',
+                  sessions_total: 8,
+                  sessions_used: 2,
+                  sessions_remaining: 6,
+                  completed_at: null,
+                },
+                progress_summary: { completed_modules: 3 },
+              }),
+            )
+          : undefined,
+    })
+    render(<SessionDetails api={state.api} navigate={vi.fn()} />)
+    expect(await screen.findByText('Anxiety program')).toBeInTheDocument()
+    expect(screen.getByText('Core 8')).toBeInTheDocument()
+    expect(screen.getByText(/modules 3 completed/)).toBeInTheDocument()
+  })
+
   it('shows care-context permission errors and blocks composer/package option access', async () => {
     const state = await harness({
       session: { status: 'completed', is_initial: true },

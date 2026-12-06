@@ -30,6 +30,10 @@ async function harness(status = 'active', profileId = id) {
       data: [{ id, full_name: 'Current client', age: 29, gender: 'female', language: 'ar', status, completed_sessions_count: 7 }],
       pagination: { current_page: 1, last_page: 1, total: 1 },
     })
+    if (path.endsWith('/care-context')) return json({
+      active_enrollment: { status: 'active', program_name: 'Anxiety program', package_name: 'Core 8' },
+      subscription: { verification_status: 'verified', start_date: '2026-01-01', end_date: '2026-03-01' },
+    })
     if (path.endsWith('/notes')) return json({
       notes: [{ id: 'note-1', body: 'Private observation', created_at: '2026-01-03T12:00:00Z' }],
       session_reports: [{ session_id: 'session-1', session_date: '2026-01-02', summary: 'Shared report' }],
@@ -61,6 +65,7 @@ describe('client profile contract and privacy', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Notes' }))
     expect(paths).not.toContain(`/therapists/clients/${id}`)
     expect(paths).not.toContain(`/therapists/clients/${id}/notes`)
+    expect(paths).not.toContain(`/therapists/clients/${id}/care-context`)
     expect(screen.queryByLabelText('ملاحظة جديدة')).not.toBeInTheDocument()
   })
   it('shows only real server stats and keeps unsupported calls and booking disabled', async () => {
@@ -72,6 +77,8 @@ describe('client profile contract and privacy', () => {
     expect(screen.getByText('7')).toBeInTheDocument()
     expect(screen.getByText('2')).toBeInTheDocument()
     expect(screen.getByText('لا يوفّر API مخططات التقدم أو الاستنتاجات الإكلينيكية.')).toBeInTheDocument()
+    expect(await screen.findByText(/Anxiety program · Core 8 · active/)).toBeInTheDocument()
+    expect(screen.getByText(/verified/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Schedule$/ })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Call' })).toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: 'Contact patient' }))

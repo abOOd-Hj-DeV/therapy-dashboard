@@ -104,8 +104,10 @@ type CareEnrollment = {
   sessions_used: number | null
   sessions_remaining: number | null
   completed_at: string | null
-  package: LifecyclePackage | null
-  program: LifecycleProgram | null
+  package?: LifecyclePackage | null
+  program?: LifecycleProgram | null
+  package_name?: string | null
+  program_name?: string | null
 }
 type CareProgress = {
   status?: string | null
@@ -1199,11 +1201,15 @@ function CareContextPanel({
             <dl>
               <div>
                 <dt>Program</dt>
-                <dd>{enrollment.program?.name || 'غير متاح'}</dd>
+                <dd>{enrollment.program?.name || enrollment.program_name || 'غير متاح'}</dd>
               </div>
               <div>
                 <dt>Package</dt>
-                <dd>{enrollment.package ? packageLabel(enrollment.package) : 'غير متاح'}</dd>
+                <dd>
+                  {enrollment.package
+                    ? packageLabel(enrollment.package)
+                    : enrollment.package_name || 'غير متاح'}
+                </dd>
               </div>
               <div>
                 <dt>Enrollment</dt>
@@ -1242,8 +1248,8 @@ function CareContextPanel({
           <h4>ملخص التقدم</h4>
           {progress ? (
             <p>
-              {progress.status || 'progress'} · modules {completedModules ?? 'غير متاح'} /{' '}
-              {totalModules ?? 'غير متاح'}
+              {progress.status || 'progress'} · modules {completedModules ?? 'غير متاح'}
+              {totalModules != null ? ` / ${totalModules}` : ' completed'}
               {progressPercent != null ? ` · ${progressPercent}%` : ''}
             </p>
           ) : (
