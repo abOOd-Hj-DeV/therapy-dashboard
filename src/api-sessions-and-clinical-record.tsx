@@ -153,6 +153,7 @@ type ExerciseCompletion = {
   title: string
   duration_seconds: number | null
   notes: string | null
+  payload?: unknown
   completed_at: string | null
 }
 type MoodEntry = {
@@ -1293,6 +1294,51 @@ function SessionPreparationCard({
   )
 }
 
+const worksheetLabels: Record<string, string[]> = {
+  thought_record: ['الموقف', 'الفكرة التلقائية', 'الدليل المعاكس', 'إعادة الصياغة'],
+  weekly_goal: [
+    'النشاط الذي أريد القيام به',
+    'اليوم والوقت',
+    'المكان',
+    'ما الذي يساعدني على الالتزام؟',
+  ],
+  daily_activity: ['النشاط', 'متى وأين؟', 'كيف شعرت بعد النشاط؟'],
+}
+const worksheetCompletion: Record<string, string> = { yes: 'نعم', partial: 'جزئيًا', no: 'لا' }
+
+// Labelled fields of a worksheet.v1 payload; null means "show the notes text instead".
+function worksheetFields(payload: unknown): { label: string; value: string }[] | null {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null
+  const sheet = payload as Record<string, unknown>
+  const labels = typeof sheet.kind === 'string' ? worksheetLabels[sheet.kind] : undefined
+  const answers = sheet.answers
+  if (
+    sheet.schema !== 'worksheet.v1' ||
+    !labels ||
+    !Array.isArray(answers) ||
+    !answers.length ||
+    answers.length > labels.length ||
+    answers.some((answer) => typeof answer !== 'string')
+  )
+    return null
+  const fields = (answers as string[]).map((answer, index) => ({
+    label: labels[index],
+    value: answer.trim() || 'لا يوجد رد',
+  }))
+  const scales: [string, unknown][] = [
+    ['الاستعداد قبل النشاط', sheet.willingness_before],
+    ['المزاج قبل', sheet.mood_before],
+    ['المزاج بعد', sheet.mood_after],
+  ]
+  for (const [label, score] of scales)
+    if (typeof score === 'number' && Number.isInteger(score) && score >= 1 && score <= 5)
+      fields.push({ label, value: `${score} / 5` })
+  const completion =
+    typeof sheet.completion === 'string' ? worksheetCompletion[sheet.completion] : undefined
+  if (completion) fields.push({ label: 'الإتمام', value: completion })
+  return fields
+}
+
 function durationLabel(seconds: number | null) {
   if (seconds == null) return 'المدة غير مسجلة'
   const minutes = Math.floor(seconds / 60)
@@ -1388,7 +1434,11 @@ function PatientActivity({
                 {formatTimestamp(item.completed_at, timezone) || 'التاريخ غير متاح'} ·{' '}
                 {durationLabel(item.duration_seconds)}
               </small>
-              {item.notes && <p>{item.notes}</p>}
+              {worksheetFields(item.payload)?.map((field) => (
+                <p key={field.label}>
+                  <b>{field.label}:</b> {field.value}
+                </p>
+              )) ?? (item.notes && <p>{item.notes}</p>)}
             </span>
           </div>
         ))}

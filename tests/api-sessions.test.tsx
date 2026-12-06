@@ -1272,8 +1272,34 @@ describe('patient activity surfaced to the therapist', () => {
                 notes: 'Felt calmer',
                 completed_at: '2025-01-02T09:00:00Z',
               },
+              {
+                id: 'worksheet-1',
+                exercise_key: 'worksheet_daily_activity',
+                title: 'Daily activity',
+                duration_seconds: null,
+                notes: 'Raw worksheet text',
+                payload: {
+                  schema: 'worksheet.v1',
+                  kind: 'daily_activity',
+                  answers: ['Evening walk'],
+                  mood_before: 2,
+                  willingness_before: 3,
+                  mood_after: 4,
+                  completion: 'partial',
+                },
+                completed_at: '2025-01-03T09:00:00Z',
+              },
+              {
+                id: 'worksheet-2',
+                exercise_key: 'other',
+                title: 'Other sheet',
+                duration_seconds: null,
+                notes: 'Unknown schema notes',
+                payload: { schema: 'journal.v2', text: 'hidden' },
+                completed_at: '2025-01-04T09:00:00Z',
+              },
             ],
-            pagination: { current_page: 1, last_page: 1, per_page: 100, total: 1 },
+            pagination: { current_page: 1, last_page: 1, per_page: 100, total: 3 },
           })
         if (call.path === `/therapists/clients/${patientId}/care-context`)
           return json(
@@ -1294,6 +1320,11 @@ describe('patient activity surfaced to the therapist', () => {
     expect(await screen.findByText('Breathing 4-7-8')).toBeInTheDocument()
     expect(screen.getByText(/3 د 5 ث/)).toBeInTheDocument()
     expect(screen.getByText('Felt calmer')).toBeInTheDocument()
+    expect(screen.getByText('النشاط:').parentElement).toHaveTextContent('النشاط: Evening walk')
+    expect(screen.getByText('المزاج بعد:').parentElement).toHaveTextContent('4 / 5')
+    expect(screen.getByText('الإتمام:').parentElement).toHaveTextContent('جزئيًا')
+    expect(screen.queryByText('Raw worksheet text')).not.toBeInTheDocument()
+    expect(screen.getByText('Unknown schema notes')).toBeInTheDocument()
     expect(await screen.findByText(/Actual patient response/)).toBeInTheDocument()
     expect(state.writes()).toHaveLength(0)
   })
