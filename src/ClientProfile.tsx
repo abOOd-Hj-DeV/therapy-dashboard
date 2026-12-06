@@ -33,7 +33,13 @@ type NotesRead = {
   session_reports: { session_id: string; session_date: string | null; summary: string }[]
 }
 type CareContextRead = {
-  active_enrollment?: { status: string; program_name?: string | null; package_name?: string | null } | null
+  active_enrollment?: {
+    status: string
+    program_name?: string | null
+    package_name?: string | null
+    program?: { name?: string | null } | null
+    package?: { name?: string | null } | null
+  } | null
   subscription?: {
     verification_status: string | null
     start_date: string | null
@@ -82,6 +88,8 @@ function ClientProfileContent({ api, navigate, patientId }: Props & { patientId:
   const notes = useCareResource<NotesRead>(api, active && tab === 'notes' ? `${base}/notes` : null)
   const care = useCareResource<CareContextRead>(api, active ? `${base}/care-context` : null)
   const enrollment = care.data?.active_enrollment
+  const programName = enrollment?.program?.name || enrollment?.program_name
+  const packageName = enrollment?.package?.name || enrollment?.package_name
   const subscription = care.data?.subscription
   const content = useCareResource<CareContent[]>(
     api,
@@ -155,8 +163,8 @@ function ClientProfileContent({ api, navigate, patientId }: Props & { patientId:
             <>
               {enrollment && (
                 <p className="client-profile-unavailable">
-                  {enrollment.program_name || 'برنامج'}
-                  {enrollment.package_name ? ` · ${enrollment.package_name}` : ''} · {enrollment.status}
+                  {programName || 'برنامج'}
+                  {packageName ? ` · ${packageName}` : ''} · {enrollment.status}
                 </p>
               )}
               {subscription && (

@@ -16,7 +16,11 @@ const session: ApiSession = {
 const json = (body: unknown) => new Response(JSON.stringify(body), {
   status: 200, headers: { 'Content-Type': 'application/json' },
 })
-async function harness(status = 'active', profileId = id) {
+async function harness(
+  status = 'active',
+  profileId = id,
+  enrollment: unknown = { status: 'active', program_name: 'Anxiety program', package_name: 'Core 8' },
+) {
   const paths: string[] = []
   const writes: unknown[] = []
   const api = new ApiClient('https://api.example.test/api/v1', vi.fn(async (input, init) => {
@@ -31,7 +35,7 @@ async function harness(status = 'active', profileId = id) {
       pagination: { current_page: 1, last_page: 1, total: 1 },
     })
     if (path.endsWith('/care-context')) return json({
-      active_enrollment: { status: 'active', program_name: 'Anxiety program', package_name: 'Core 8' },
+      active_enrollment: enrollment,
       subscription: { verification_status: 'verified', start_date: '2026-01-01', end_date: '2026-03-01' },
     })
     if (path.endsWith('/notes')) return json({
@@ -67,6 +71,15 @@ describe('client profile contract and privacy', () => {
     expect(paths).not.toContain(`/therapists/clients/${id}/notes`)
     expect(paths).not.toContain(`/therapists/clients/${id}/care-context`)
     expect(screen.queryByLabelText('ملاحظة جديدة')).not.toBeInTheDocument()
+  })
+  it('reads nested program and package names from care context', async () => {
+    const { api } = await harness('active', id, {
+      status: 'active',
+      program: { name: 'Depression program' },
+      package: { name: 'Core 4' },
+    })
+    render(<ClientProfile api={api} navigate={vi.fn()} />)
+    expect(await screen.findByText(/Depression program · Core 4 · active/)).toBeInTheDocument()
   })
   it('shows only real server stats and keeps unsupported calls and booking disabled', async () => {
     const { api } = await harness()
