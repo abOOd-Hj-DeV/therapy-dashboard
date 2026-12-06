@@ -1210,3 +1210,141 @@ describe('canonical timing and safe meeting controls', () => {
     expect(careMeetingUrl({ ...canonical, status: 'completed' })).toBeNull()
   })
 })
+
+describe('patient activity surfaced to the therapist', () => {
+  const rejectedContext = careContextFixture({
+    diagnosis: {
+      id: moduleId,
+      status: 'active',
+      severity_text: 'moderate',
+      note: null,
+      created_at: '2025-01-02T00:00:00Z',
+      category: depressionCategory,
+    },
+    current_recommendation: {
+      id: secondId,
+      status: 'rejected',
+      needs_new_recommendation: true,
+      note: 'Start the depression program',
+      decision_reason: 'Too expensive',
+      package: depressionPackage,
+      selected_package: null,
+      program: { id: secondId, name: 'Depression program' },
+    },
+  })
+
+  it('treats missing activity endpoints as unavailable without raising alerts', async () => {
+    const state = await harness()
+    render(<SessionDetails api={state.api} navigate={vi.fn()} />)
+    expect(await screen.findByText('الخادم لا يوفّر تحضير الجلسة حالياً.')).toBeInTheDocument()
+    expect(await screen.findByText('الخادم لا يوفّر سجل المزاج حالياً.')).toBeInTheDocument()
+    expect(await screen.findByText('الخادم لا يوفّر سجل التمارين حالياً.')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expectNoPatientActions(state.calls)
+  })
+
+  it('shows session preparation, mood history, exercises and homework answers read-only', async () => {
+    const state = await harness({
+      override: (call) => {
+        if (call.path === `/sessions/${sessionId}/preparation`)
+          return json({
+            preparation: {
+              session_id: sessionId,
+              answers: [{ question: 'What do you want to discuss?', answer: 'Sleep problems' }],
+              updated_at: '2025-01-03T08:00:00Z',
+            },
+          })
+        if (call.path === `/therapists/clients/${patientId}/mood?days=30`)
+          return json({
+            data: [
+              { score: 3, log_date: '2025-01-01', note: null, created_at: '2025-01-01T08:00:00Z' },
+              { score: 7, log_date: '2025-01-02', note: 'Better day', created_at: '2025-01-02T08:00:00Z' },
+            ],
+          })
+        if (call.path === `/therapists/clients/${patientId}/exercises`)
+          return json({
+            data: [
+              {
+                id: contentId,
+                exercise_key: 'breathing_478',
+                title: 'Breathing 4-7-8',
+                duration_seconds: 185,
+                notes: 'Felt calmer',
+                completed_at: '2025-01-02T09:00:00Z',
+              },
+            ],
+          })
+        if (call.path === `/therapists/clients/${patientId}/care-context`)
+          return json(
+            careContextFixture({
+              mood_summary: { score: 7, log_date: '2025-01-02', created_at: '2025-01-02T08:00:00Z' },
+            }),
+          )
+        return undefined
+      },
+    })
+    render(<SessionDetails api={state.api} navigate={vi.fn()} />)
+    expect(await screen.findByText('What do you want to discuss?')).toBeInTheDocument()
+    expect(screen.getByText('Sleep problems')).toBeInTheDocument()
+    expect(await screen.findByText('Better day')).toBeInTheDocument()
+    expect(screen.getByText('3 / 10')).toBeInTheDocument()
+    expect(screen.getByText(/آخر مزاج مسجل: 7 \/ 10/)).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'منحنى المزاج لآخر 2 تسجيلات' })).toBeInTheDocument()
+    expect(await screen.findByText('Breathing 4-7-8')).toBeInTheDocument()
+    expect(screen.getByText(/3 د 5 ث/)).toBeInTheDocument()
+    expect(screen.getByText('Felt calmer')).toBeInTheDocument()
+    expect(await screen.findByText(/Actual patient response/)).toBeInTheDocument()
+    expect(state.writes()).toHaveLength(0)
+  })
+
+  it('shows explicit empty states when the patient has no activity', async () => {
+    const state = await harness({
+      override: (call) => {
+        if (call.path === `/sessions/${sessionId}/preparation`) return json({ preparation: null })
+        if (
+          call.path === `/therapists/clients/${patientId}/mood?days=30` ||
+          call.path === `/therapists/clients/${patientId}/exercises`
+        )
+          return json({ data: [] })
+        return undefined
+      },
+    })
+    render(<SessionDetails api={state.api} navigate={vi.fn()} />)
+    expect(await screen.findByText('لم يرسل المريض تحضيراً لهذه الجلسة.')).toBeInTheDocument()
+    expect(await screen.findByText('لم يسجل المريض مزاجه خلال آخر 30 يوماً.')).toBeInTheDocument()
+    expect(await screen.findByText('لم ينجز المريض تمارين مستقلة بعد.')).toBeInTheDocument()
+  })
+
+  it('lets the therapist issue a new lifecycle recommendation after a rejection with no alternative', async () => {
+    let issued = false
+    const state = await harness({
+      session: { status: 'completed', is_initial: false },
+      override: (call) =>
+        call.path === `/therapists/clients/${patientId}/care-context` && !issued
+          ? json(rejectedContext)
+          : undefined,
+    })
+    render(<SessionDetails api={state.api} navigate={vi.fn()} />)
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'إصدار توصية جديدة' })).toBeEnabled(),
+    )
+    expect(screen.getAllByText(/ولا توجد باقة بديلة متاحة له/).length).toBeGreaterThan(0)
+    await userEvent.click(screen.getByRole('button', { name: 'إصدار توصية جديدة' }))
+    const packages = await screen.findByRole('combobox', { name: 'Package' })
+    await waitFor(() => expect(within(packages).getAllByRole('option').length).toBeGreaterThan(1))
+    expect(packages).toHaveValue('')
+    await userEvent.selectOptions(packages, alternativePackageId)
+    issued = true
+    await userEvent.click(screen.getByRole('button', { name: 'Save recommendation' }))
+    await waitFor(() =>
+      expect(state.writes()).toEqual([
+        expect.objectContaining({
+          path: `/sessions/${sessionId}/recommendation`,
+          method: 'POST',
+          body: expect.objectContaining({ package_id: alternativePackageId }),
+        }),
+      ]),
+    )
+    expect(state.calls.some((call) => call.method === 'PUT')).toBe(false)
+  })
+})
