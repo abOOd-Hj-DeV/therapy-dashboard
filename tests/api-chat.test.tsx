@@ -710,6 +710,35 @@ describe('live notification component for the shared Workspace', () => {
     expect(navigate).toHaveBeenCalledWith(`/sessions/upcoming?id=${conversationA}`)
   })
 
+  it('labels a missed-session notification and opens that session', async () => {
+    const navigate = vi.fn()
+    const { api } = await makeApi((path) =>
+      path.startsWith('/notifications?')
+        ? json({
+            data: [
+              {
+                id: notificationId,
+                data: {
+                  type: 'session_missed',
+                  session_id: conversationA,
+                  scheduled_at: '2026-01-01T10:00:00Z',
+                },
+                read_at: null,
+                created_at: null,
+              },
+            ],
+            unread_count: 1,
+            pagination,
+          })
+        : json({}, 404),
+    )
+    render(<LiveNotifications api={api} navigate={navigate} />)
+    const article = within(await screen.findByRole('article'))
+    expect(article.getByText('لم تنعقد الجلسة في موعدها')).toBeInTheDocument()
+    fireEvent.click(article.getAllByRole('button').at(-1)!)
+    expect(navigate).toHaveBeenCalledWith(`/sessions/upcoming?id=${conversationA}`)
+  })
+
   it('uses kind mapping and generic fallback, reads without deleting, refreshes count, and navigates with sender UUID', async () => {
     let read = false
     const navigate = vi.fn()

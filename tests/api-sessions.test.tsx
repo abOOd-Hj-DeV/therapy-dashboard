@@ -1214,6 +1214,18 @@ describe('canonical timing and safe meeting controls', () => {
     expect(careDate(value, 'Asia/Riyadh')).toContain('01:00')
     expect(careCategory({ ...value, status: 'completed' }, 'Asia/Riyadh')).toBe('Previous')
   })
+  it('files a missed session under previous even on its own day and offers no actions', async () => {
+    const value = { ...canonical, status: 'missed' as const, starts_at: '2026-01-01T22:00:00Z' }
+    expect(careCategory(value, 'Asia/Riyadh', Date.parse('2026-01-02T01:00:00Z'))).toBe('Previous')
+    expect(careCategory(value, 'Asia/Riyadh', Date.parse('2025-12-01T00:00:00Z'))).toBe('Previous')
+    const state = await harness({ session: { status: 'missed' } })
+    render(<SessionDetails api={state.api} navigate={vi.fn()} />)
+    expect(await screen.findByText('لم تنعقد')).toBeInTheDocument()
+    for (const name of [/Confirm session/, /Complete session/, /Reschedule/, /Cancel/])
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Join meeting unavailable' })).toBeDisabled()
+    expect(state.writes()).toHaveLength(0)
+  })
   it('formats the server-local fallback without shifting it or exposing invalid timestamps', () => {
     const value = {
       ...canonical,
