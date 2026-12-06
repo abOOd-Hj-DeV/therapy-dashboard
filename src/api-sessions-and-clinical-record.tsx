@@ -1335,11 +1335,15 @@ function PatientActivity({
   timezone: string
 }) {
   const mood = useCareResource<ListRead<MoodEntry>>(api, `${base}/mood?days=30`)
-  const exercises = useCareResource<ListRead<ExerciseCompletion>>(api, `${base}/exercises`)
+  const exercises = useCareResource<ExerciseCompletion[]>(
+    api,
+    `${base}/exercises?per_page=100`,
+    'pages',
+  )
   const moodLoaded = mood.data != null && !mood.loading && !mood.error
   const exercisesLoaded = exercises.data != null && !exercises.loading && !exercises.error
   const moodRows = listRows(mood.data)
-  const exerciseRows = listRows(exercises.data)
+  const exerciseRows = exercises.data ?? []
   return (
     <>
       <section className="detail-card notes-card care-mood-history">

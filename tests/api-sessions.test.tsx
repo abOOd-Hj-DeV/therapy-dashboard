@@ -1261,7 +1261,7 @@ describe('patient activity surfaced to the therapist', () => {
               { score: 7, log_date: '2025-01-02', note: 'Better day', created_at: '2025-01-02T08:00:00Z' },
             ],
           })
-        if (call.path === `/therapists/clients/${patientId}/exercises`)
+        if (call.path === `/therapists/clients/${patientId}/exercises?per_page=100&page=1`)
           return json({
             data: [
               {
@@ -1273,6 +1273,7 @@ describe('patient activity surfaced to the therapist', () => {
                 completed_at: '2025-01-02T09:00:00Z',
               },
             ],
+            pagination: { current_page: 1, last_page: 1, per_page: 100, total: 1 },
           })
         if (call.path === `/therapists/clients/${patientId}/care-context`)
           return json(
@@ -1324,9 +1325,12 @@ describe('patient activity surfaced to the therapist', () => {
         if (call.path === `/sessions/${sessionId}/preparation`) return json({ preparation: null })
         if (
           call.path === `/therapists/clients/${patientId}/mood?days=30` ||
-          call.path === `/therapists/clients/${patientId}/exercises`
+          call.path === `/therapists/clients/${patientId}/exercises?per_page=100&page=1`
         )
-          return json({ data: [] })
+          return json({
+            data: [],
+            pagination: { current_page: 1, last_page: 1, per_page: 100, total: 0 },
+          })
         return undefined
       },
     })
