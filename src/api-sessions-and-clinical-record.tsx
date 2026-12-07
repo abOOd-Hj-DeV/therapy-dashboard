@@ -299,7 +299,7 @@ function RecommendationStatusText({ recommendation }: { recommendation: CareReco
     superseded: 'استُبدلت بتوصية أحدث',
     expired: 'منتهية الصلاحية',
   }
-  return <>{recommendation.status ? labels[recommendation.status] : 'توصية legacy للقراءة فقط'}</>
+  return <>{recommendation.status ? labels[recommendation.status] : 'توصية قديمة للقراءة فقط'}</>
 }
 function validId(value: string | null) {
   if (!value) return null
@@ -701,21 +701,21 @@ function SessionEditor({
             disabled={!canEdit}
             onClick={() => setDecision('approve-reschedule')}
           >
-            Approve reschedule
+            قبول إعادة الجدولة
           </button>
           <button
             className="soft-button"
             disabled={!canEdit}
             onClick={() => setDecision('reject-reschedule')}
           >
-            Reject reschedule
+            رفض إعادة الجدولة
           </button>
         </div>
       )}
       {(session.status === 'confirmed' || session.status === 'completed') && (
         <div className="part2-form">
           <label>
-            Patient-visible session report
+            تقرير الجلسة (يراه المريض)
             <textarea
               maxLength={5000}
               value={report}
@@ -723,13 +723,13 @@ function SessionEditor({
             />
           </label>
           <p>
-            This is shared with the patient, not a private therapist note. Submitting a report for a
-            confirmed session completes it; there is no report draft endpoint.
+            هذا التقرير يراه المريض وليس ملاحظة خاصة بالمعالج. إرسال التقرير لجلسة مؤكدة ينهيها،
+            ولا يمكن حفظه كمسودة.
           </p>
           {session.summary && (
             <div className="previous-note">
               <span>
-                <strong>Saved report · Revision {session.report_revision ?? 0}</strong>
+                <strong>التقرير المحفوظ · المراجعة {session.report_revision ?? 0}</strong>
                 <p>{session.summary}</p>
               </span>
             </div>
@@ -738,8 +738,8 @@ function SessionEditor({
             <>
               <p>
                 {session.attendance_confirmed_at
-                  ? 'أكّد الخادم الحضور.'
-                  : 'بانتظار تأكيد الحضور من المريض/الطاقم. لا يستطيع المعالج تسجيل الحضور.'}
+                  ? 'أكّد المريض حضوره.'
+                  : 'بانتظار أن يؤكد المريض حضوره من تطبيقه (يظهر له الزر بعد بدء موعد الجلسة). لا يمكن إنهاء الجلسة قبل ذلك.'}
               </p>
               <button
                 className="soft-button"
@@ -749,14 +749,14 @@ function SessionEditor({
                 }}
                 disabled={mutation.busy}
               >
-                Refresh session eligibility
+                تحديث حالة الجلسة
               </button>
               <button
                 className="teal-button"
                 disabled={!canEdit || !canComplete}
                 onClick={() => setDecision('complete')}
               >
-                Complete session
+                إنهاء الجلسة
               </button>
             </>
           )}
@@ -805,10 +805,10 @@ function SessionEditor({
               disabled={mutation.busy}
               onClick={() => setDecision(null)}
             >
-              Keep editing
+              متابعة التعديل
             </button>
             <button className="teal-button" disabled={!canEdit} onClick={() => void decide()}>
-              Confirm change
+              تأكيد
             </button>
           </footer>
         </Modal>
@@ -994,8 +994,7 @@ function RecommendationEditor({
     <div className="outcome-card care-recommendation-editor">
       <h3>توصية ما بعد الجلسة الأولى</h3>
       <p>
-        الترشيح العلاجي يربط التشخيص بباقة published من نفس الوسم والبرنامج. الخادم هو المرجع
-        النهائي للتحقق؛ لا تعرض هذه الواجهة خيارات cross-tag.
+        الترشيح العلاجي يربط التشخيص بباقة منشورة من نفس الوسم العلاجي والبرنامج.
       </p>
       <ResourceStatus resource={careContext} label="care context" />
       {contextReady && (
@@ -1004,17 +1003,17 @@ function RecommendationEditor({
             <div className="previous-note">
               <span>
                 <strong>
-                  Diagnosis: {entityCategory(context.diagnosis)?.name_ar || 'وسم غير متاح'}
+                  التشخيص: {entityCategory(context.diagnosis)?.name_ar || 'وسم غير متاح'}
                 </strong>
                 <p>
-                  Severity: {context.diagnosis.severity_text || 'غير مسجل'} ·{' '}
+                  الشدة: {context.diagnosis.severity_text || 'غير مسجل'} ·{' '}
                   {formatTimestamp(context.diagnosis.created_at, api.getUser()?.timezone || 'UTC') ||
                     'التاريخ غير متاح'}
                 </p>
               </span>
             </div>
           ) : (
-            <p>لا توجد diagnosis active بعد؛ سيسجل هذا النموذج أول diagnosis مع الترشيح.</p>
+            <p>لا يوجد تشخيص بعد؛ سيُسجَّل أول تشخيص مع هذه التوصية.</p>
           )}
           {current ? (
             <RecommendationDetails recommendation={current} />
@@ -1034,8 +1033,8 @@ function RecommendationEditor({
               {needsNew
                 ? 'إصدار توصية جديدة'
                 : current
-                  ? 'Edit recommendation'
-                  : 'Create recommendation'}
+                  ? 'تعديل التوصية'
+                  : 'إنشاء توصية'}
             </button>
           )}
         </>
@@ -1045,9 +1044,9 @@ function RecommendationEditor({
           <ResourceStatus resource={packageOptions} label="package options" />
           {!fixedCategoryId && (
             <label>
-              Diagnosis tag
+              الوسم العلاجي للتشخيص
               <select
-                aria-label="Diagnosis tag"
+                aria-label="الوسم العلاجي للتشخيص"
                 required
                 value={categoryId}
                 onChange={(event) => changeCategory(event.target.value)}
@@ -1063,7 +1062,7 @@ function RecommendationEditor({
           )}
           {fixedCategoryId && diagnosisCategory && (
             <p>
-              Diagnosis tag: {diagnosisCategory.name_ar} ({diagnosisCategory.key})
+              الوسم العلاجي للتشخيص: {diagnosisCategory.name_ar} ({diagnosisCategory.key})
             </p>
           )}
           {!fixedCategoryId &&
@@ -1071,29 +1070,29 @@ function RecommendationEditor({
             !packageOptions.error &&
             categoryChoices.length === 0 && (
               <p role="alert">
-                لم يرجع package-options أي category metadata؛ لا يمكن تسجيل diagnosis بأمان.
+                لا توجد باقات منشورة مرتبطة ببرنامج ووسم علاجي، فلا يمكن إنشاء توصية. اطلب من الإدارة نشر باقة لبرنامج من لوحة الإدارة (باقات الاشتراك) ثم حدّث الصفحة.
               </p>
             )}
           <label>
-            Severity text
+            شدة الحالة
             <input
-              aria-label="Severity text"
+              aria-label="شدة الحالة"
               maxLength={120}
               value={severityText}
               onChange={(event) => setSeverityText(event.target.value)}
             />
           </label>
           <label>
-            Diagnosis note
+            ملاحظة التشخيص
             <textarea
-              aria-label="Diagnosis note"
+              aria-label="ملاحظة التشخيص"
               maxLength={1000}
               value={diagnosisNote}
               onChange={(event) => setDiagnosisNote(event.target.value)}
             />
           </label>
           <label>
-            Package
+            الباقة
             <select
               aria-label="Package"
               required
@@ -1113,10 +1112,9 @@ function RecommendationEditor({
           </label>
           {chosenPackage && (
             <p>
-              Duration: {chosenPackage.duration_days} days · Price: {chosenPackage.price} (currency
-              not supplied by API)
+              المدة: {chosenPackage.duration_days} يوماً · السعر: {chosenPackage.price}
               {chosenPackage.number_of_sessions === 0
-                ? ' · program-only: لا يمنح رصيد جلسات'
+                ? ' · برنامج فقط: بلا رصيد جلسات'
                 : ''}
             </p>
           )}
@@ -1125,12 +1123,12 @@ function RecommendationEditor({
             !packageOptions.error &&
             packageOptions.data &&
             selectableOptions.length === 0 && (
-              <p role="alert">لا توجد باقات published مطابقة لهذا الوسم.</p>
+              <p role="alert">لا توجد باقات منشورة لهذا الوسم. اطلب من الإدارة نشر باقة له.</p>
             )}
           <label>
-            Recommendation note
+            ملاحظة التوصية
             <textarea
-              aria-label="Recommendation note"
+              aria-label="ملاحظة التوصية"
               maxLength={1000}
               value={note}
               onChange={(event) => setNote(event.target.value)}
@@ -1147,7 +1145,7 @@ function RecommendationEditor({
               !!packageOptions.error
             }
           >
-            Save recommendation
+            حفظ التوصية
           </button>
         </form>
       )}
@@ -1175,7 +1173,7 @@ function CareContextPanel({
     <section className="detail-card care-context-card">
       <h3>سياق الرعاية والبرنامج</h3>
       <p className="section-caption">
-        ملخص live للـdiagnosis والتوصية والبرنامج والاشتراك والتقدم؛ ليس بديلاً عن السجل التفصيلي.
+        ملخص التشخيص والتوصية والبرنامج والاشتراك والتقدم؛ ليس بديلاً عن السجل التفصيلي.
       </p>
       <ResourceStatus resource={resource} label="care context" />
       {context && !resource.error && (
@@ -1188,7 +1186,7 @@ function CareContextPanel({
               {formatTimestamp(context.diagnosis.created_at, timezone) || 'التاريخ غير متاح'}
             </p>
           ) : (
-            <p>لا توجد diagnosis active بعد.</p>
+            <p>لا يوجد تشخيص بعد.</p>
           )}
           {context.recommendation ? (
             <RecommendationDetails recommendation={context.recommendation} />
@@ -1200,11 +1198,11 @@ function CareContextPanel({
           {enrollment ? (
             <dl>
               <div>
-                <dt>Program</dt>
+                <dt>البرنامج</dt>
                 <dd>{enrollment.program?.name || enrollment.program_name || 'غير متاح'}</dd>
               </div>
               <div>
-                <dt>Package</dt>
+                <dt>الباقة</dt>
                 <dd>
                   {enrollment.package
                     ? packageLabel(enrollment.package)
@@ -1212,11 +1210,11 @@ function CareContextPanel({
                 </dd>
               </div>
               <div>
-                <dt>Enrollment</dt>
+                <dt>التسجيل</dt>
                 <dd>{enrollment.status}</dd>
               </div>
               <div>
-                <dt>Sessions</dt>
+                <dt>الجلسات</dt>
                 <dd>
                   used {enrollment.sessions_used ?? 'غير متاح'} / total{' '}
                   {enrollment.sessions_total ?? 'غير متاح'} · remaining{' '}
@@ -1224,7 +1222,7 @@ function CareContextPanel({
                 </dd>
               </div>
               <div>
-                <dt>Completion</dt>
+                <dt>نسبة الإكمال</dt>
                 <dd>
                   {enrollment.status === 'completed' ? 'completed' : enrollment.status}
                   {enrollment.completed_at
@@ -1234,7 +1232,7 @@ function CareContextPanel({
               </div>
             </dl>
           ) : (
-            <p>لا توجد enrollment active أو completed حالية في سياق الرعاية.</p>
+            <p>لا يوجد تسجيل نشط أو مكتمل في برنامج حالياً.</p>
           )}
           {subscription ? (
             <p>
@@ -1243,7 +1241,7 @@ function CareContextPanel({
               {formatCalendarDate(subscription.end_date) || 'انتهاء غير متاح'}
             </p>
           ) : (
-            <p>لا يوجد subscription summary حالياً.</p>
+            <p>لا يوجد اشتراك حالياً.</p>
           )}
           <h4>ملخص التقدم</h4>
           {progress ? (
@@ -1253,7 +1251,7 @@ function CareContextPanel({
               {progressPercent != null ? ` · ${progressPercent}%` : ''}
             </p>
           ) : (
-            <p>لا يوجد progress summary حالياً.</p>
+            <p>لا توجد بيانات تقدم حالياً.</p>
           )}
         </>
       )}
