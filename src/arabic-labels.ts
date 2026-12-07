@@ -53,7 +53,9 @@ export const verificationLabels = {
 }
 
 // Automatic alerts arrive with fixed wording; show them in Arabic and never show raw Latin text.
-export function redFlagDescription(text: string | null | undefined) {
+// Text written by the patient is shown as written; only automated descriptions are translated.
+export function redFlagDescription(text: string | null | undefined, source?: string | null) {
+  if (source === 'manual_support') return text ?? ''
   const arabic = (text ?? '')
     .replace(
       /Mood score ≤ (\d+) for (\d+) consecutive days \(latest (\d+)\/10 on ([\d-]+)\)\./g,

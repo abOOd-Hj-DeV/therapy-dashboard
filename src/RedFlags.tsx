@@ -199,7 +199,7 @@ export function RedFlags({
 
               <div className="red-flag-reason">
                 <strong>{redFlagLabel(flag.type, flag.source)}</strong>
-                <p>{redFlagDescription(flag.description)}</p>
+                <p>{redFlagDescription(flag.description, flag.source)}</p>
                 {flag.assessment_score != null && <p>الدرجة: {flag.assessment_score}</p>}
               </div>
 
