@@ -66,7 +66,7 @@ describe('Block 6 — live Additional Content entry', () => {
     expect(navigate).toHaveBeenCalledWith(`/homework/create?id=${contentId}`)
     await userEvent.click(screen.getByRole('button', { name: 'حذف Sleep note' }))
     expect(mutate).not.toHaveBeenCalled()
-    await userEvent.click(screen.getByRole('button', { name: 'Delete template' }))
+    await userEvent.click(screen.getByRole('button', { name: 'حذف القالب' }))
     expect(mutate.mock.calls[0][0]).toBe(`/therapists/content/${contentId}`)
     expect(mutate.mock.calls[0][3]).toBe('DELETE')
     expect(await screen.findByText('حُذف المحتوى من المكتبة.')).toBeInTheDocument()

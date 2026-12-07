@@ -136,10 +136,10 @@ describe('live Laravel chat integration', () => {
     selectClient()
     await screen.findByText('History A')
     expect(document.querySelector('main')).toHaveAttribute('data-live-api', 'true')
-    fireEvent.change(screen.getByLabelText('Message', { exact: true }), {
+    fireEvent.change(screen.getByLabelText('الرسالة', { exact: true }), {
       target: { value: '  Reply  ' },
     })
-    const form = screen.getByLabelText('Message', { exact: true }).closest('form')!
+    const form = screen.getByLabelText('الرسالة', { exact: true }).closest('form')!
     fireEvent.submit(form)
     fireEvent.submit(form)
     const calls = transport.mock.calls.filter(
@@ -166,7 +166,7 @@ describe('live Laravel chat integration', () => {
     )
     expect(await screen.findByText('Reply', { selector: '.message-bubble' })).toBeInTheDocument()
     expect(screen.queryByText('Old cached payload')).not.toBeInTheDocument()
-    expect(screen.getByLabelText('Message', { exact: true })).toHaveValue('')
+    expect(screen.getByLabelText('الرسالة', { exact: true })).toHaveValue('')
   })
 
   it('retains failed text, sanitizes server errors, and retries the immutable message using the same key', async () => {
@@ -182,18 +182,18 @@ describe('live Laravel chat integration', () => {
     await screen.findByRole('button', { name: /^Client A/ })
     selectClient()
     await screen.findByText('History A')
-    fireEvent.change(screen.getByLabelText('Message', { exact: true }), {
+    fireEvent.change(screen.getByLabelText('الرسالة', { exact: true }), {
       target: { value: 'Keep this draft' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'إرسال الرسالة' }))
-    await screen.findByText(/Your draft is retained/)
-    expect(screen.getByLabelText('Message', { exact: true })).toHaveValue('Keep this draft')
+    await screen.findByText(/لم يتأكد إرسال رسالتك وهي ما زالت محفوظة هنا/)
+    expect(screen.getByLabelText('الرسالة', { exact: true })).toHaveValue('Keep this draft')
     expect(screen.queryByText(/SQL password/)).not.toBeInTheDocument()
     expect(
       screen.queryByText('Keep this draft', { selector: '.message-bubble' }),
     ).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'إعادة إرسال الرسالة' }))
-    await waitFor(() => expect(screen.getByLabelText('Message', { exact: true })).toHaveValue(''))
+    await waitFor(() => expect(screen.getByLabelText('الرسالة', { exact: true })).toHaveValue(''))
     const sends = transport.mock.calls.filter(
       ([url, init]) => String(url).endsWith(`/chat/${patientA}`) && init?.method === 'POST',
     )
@@ -221,15 +221,15 @@ describe('live Laravel chat integration', () => {
     await screen.findByRole('button', { name: /^Client A/ })
     selectClient()
     await screen.findByText('History A')
-    expect(screen.getByLabelText('Message', { exact: true })).toBeDisabled()
+    expect(screen.getByLabelText('الرسالة', { exact: true })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'إرسال الرسالة' })).toBeDisabled()
-    expect(screen.getByText(/This conversation is closed/)).toBeInTheDocument()
+    expect(screen.getByText(/هذه المحادثة مغلقة/)).toBeInTheDocument()
     selectClient('Client B')
     await screen.findByText('هذا الإجراء غير مسموح لحسابك.')
     expect(screen.queryByText('History A')).not.toBeInTheDocument()
     expect(screen.queryByText(/private internal denial/)).not.toBeInTheDocument()
     expect(screen.queryByText('سارة خالد')).not.toBeInTheDocument()
-    expect(screen.getByLabelText('Message', { exact: true })).toBeDisabled()
+    expect(screen.getByLabelText('الرسالة', { exact: true })).toBeDisabled()
   })
 
   it('treats a transferred patient thread as read-only before any send attempt', async () => {
@@ -246,9 +246,9 @@ describe('live Laravel chat integration', () => {
     await screen.findByRole('button', { name: /^Client A/ })
     selectClient()
     await screen.findByText('History A')
-    expect(screen.getByLabelText('Message', { exact: true })).toBeDisabled()
+    expect(screen.getByLabelText('الرسالة', { exact: true })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'إرسال الرسالة' })).toBeDisabled()
-    expect(screen.getByText(/This conversation is closed/)).toBeInTheDocument()
+    expect(screen.getByText(/هذه المحادثة مغلقة/)).toBeInTheDocument()
     expect(
       transport.mock.calls.filter(
         ([url, init]) => String(url).endsWith(`/chat/${patientA}`) && init?.method === 'POST',
@@ -275,12 +275,12 @@ describe('live Laravel chat integration', () => {
     await screen.findByRole('button', { name: /^Client A/ })
     selectClient()
     await screen.findByText('History A')
-    fireEvent.change(screen.getByLabelText('Message', { exact: true }), {
+    fireEvent.change(screen.getByLabelText('الرسالة', { exact: true }), {
       target: { value: 'Unsent' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'إرسال الرسالة' }))
-    await screen.findByText(/This conversation is closed/)
-    expect(screen.getByLabelText('Message', { exact: true })).toHaveValue('Unsent')
+    await screen.findByText(/هذه المحادثة مغلقة/)
+    expect(screen.getByLabelText('الرسالة', { exact: true })).toHaveValue('Unsent')
     expect(screen.getByRole('button', { name: 'إعادة إرسال الرسالة' })).toBeDisabled()
   })
 
@@ -382,16 +382,16 @@ describe('live Laravel chat integration', () => {
       return baseHandler(path, init)
     })
     render(<Chats api={api} navigate={vi.fn()} />)
-    fireEvent.click(screen.getByRole('button', { name: 'New conversation' }))
+    fireEvent.click(screen.getByRole('button', { name: 'محادثة جديدة' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Owned client' }))
     expect(screen.queryByText('Past client')).not.toBeInTheDocument()
-    await screen.findByText('No messages yet.')
+    await screen.findByText('لا توجد رسائل بعد.')
     const file = new File(['plain bytes'], 'care.txt', { type: 'text/plain' })
     fireEvent.change(screen.getByLabelText('مرفق رسالة'), { target: { files: [file] } })
     fireEvent.click(screen.getByRole('button', { name: 'إرسال الرسالة' }))
-    await screen.findByText(/Your draft is retained/)
+    await screen.findByText(/لم يتأكد إرسال رسالتك وهي ما زالت محفوظة هنا/)
     fireEvent.click(screen.getByRole('button', { name: 'إعادة إرسال الرسالة' }))
-    await screen.findByText(/قبل الخادم الرسالة\. جارٍ تحديث المحادثة…/)
+    await screen.findByText(/تم إرسال الرسالة\. جارٍ تحديث المحادثة…/)
     const sends = transport.mock.calls.filter(
       ([url, init]) => String(url).endsWith(`/chat/${patientA}`) && init?.method === 'POST',
     )
@@ -438,7 +438,7 @@ describe('live Laravel chat integration', () => {
     render(<Chats api={api} navigate={vi.fn()} />)
     await screen.findByRole('button', { name: /^Client A/ })
     selectClient()
-    fireEvent.click(await screen.findByRole('button', { name: /Download .*care.pdf/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /تنزيل .*care.pdf/ }))
     await waitFor(() => expect(click).toHaveBeenCalledOnce())
     const download = transport.mock.calls.find(([url]) =>
       String(url).includes('/chat/attachments/'),
@@ -457,15 +457,15 @@ describe('live Laravel chat integration', () => {
     await screen.findByRole('button', { name: /^Client A/ })
     selectClient()
     await screen.findByText('History A')
-    fireEvent.change(screen.getByLabelText('Message', { exact: true }), {
+    fireEvent.change(screen.getByLabelText('الرسالة', { exact: true }), {
       target: { value: 'Sensitive draft' },
     })
     await act(async () => api.establish(session(patientB)))
     expect(screen.queryByText('History A')).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('Message', { exact: true })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('الرسالة', { exact: true })).not.toBeInTheDocument()
     act(() => api.clear())
     expect(screen.getByText(/انتهت جلستك\. يرجى تسجيل الدخول مجدداً\./)).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'Conversations' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'المحادثات' })).not.toBeInTheDocument()
   })
 
   it('paginates conversations and merges shifting older history pages by UUID without duplicates', async () => {
@@ -515,7 +515,7 @@ describe('live Laravel chat integration', () => {
     ).toBe(true)
     fireEvent.click(
       within(screen.getByRole('navigation', { name: 'صفحات المحادثات' })).getByRole('button', {
-        name: 'Next',
+        name: 'التالي',
       }),
     )
     await screen.findByRole('button', { name: /^Client B/ })
@@ -555,7 +555,7 @@ describe('live Laravel chat integration', () => {
     await screen.findByRole('button', { name: /^Client A/ })
     selectClient()
     await screen.findByText('History A')
-    fireEvent.change(screen.getByLabelText('Message', { exact: true }), {
+    fireEvent.change(screen.getByLabelText('الرسالة', { exact: true }), {
       target: { value: 'A-only draft' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'إرسال الرسالة' }))
@@ -574,8 +574,8 @@ describe('live Laravel chat integration', () => {
       ),
     )
     expect(screen.queryByText('A-only draft')).not.toBeInTheDocument()
-    expect(screen.queryByText(/قبل الخادم الرسالة\. جارٍ تحديث المحادثة…/)).not.toBeInTheDocument()
-    expect(screen.getByLabelText('Message', { exact: true })).toHaveValue('')
+    expect(screen.queryByText(/تم إرسال الرسالة\. جارٍ تحديث المحادثة…/)).not.toBeInTheDocument()
+    expect(screen.getByLabelText('الرسالة', { exact: true })).toHaveValue('')
     expect(screen.getByText('History B')).toBeInTheDocument()
   })
 

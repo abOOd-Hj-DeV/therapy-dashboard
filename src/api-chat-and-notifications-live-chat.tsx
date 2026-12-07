@@ -3,6 +3,7 @@ import { ApiClient, ApiError, apiErrorMessage, apiId } from './api'
 import { useApiUser } from './api-hooks'
 import { formatTimestamp } from './display-date'
 import { DesignIcon, Workspace } from './Workspace'
+import { PageHint } from './ui'
 import {
   chatCanRefresh,
   useChatConnectivity,
@@ -81,7 +82,7 @@ export function LiveChats({ api, navigate }: { api: ApiClient; navigate: (path: 
   return user ? (
     <ActorChats key={api.getSessionKey()} api={api} navigate={navigate} actor={user.id} />
   ) : (
-    <Workspace api={api} title="Chats" active="Messages" navigate={navigate}>
+    <Workspace api={api} title="الرسائل" active="Messages" navigate={navigate}>
       <p role="alert">انتهت جلستك. يرجى تسجيل الدخول مجدداً.</p>
     </Workspace>
   )
@@ -97,7 +98,7 @@ function ActorChats({
   actor: string
 }) {
   const [selected, setSelected] = useState<string | null>(initialCounterpart)
-  const [selectedName, setSelectedName] = useState('Client')
+  const [selectedName, setSelectedName] = useState('عميل')
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
   const [chooser, setChooser] = useState(false)
@@ -108,7 +109,7 @@ function ActorChats({
     const syncDestination = () => {
       if (!['/chats', '/messages'].includes(window.location.pathname)) return
       setSelected(initialCounterpart())
-      setSelectedName('Client')
+      setSelectedName('عميل')
       setChooser(false)
     }
     window.addEventListener('popstate', syncDestination)
@@ -122,7 +123,7 @@ function ActorChats({
   function select(id: string, name: string | null) {
     try {
       setSelected(apiId(id))
-      setSelectedName(name || 'Client')
+      setSelectedName(name || 'عميل')
       setChooser(false)
     } catch {
       /* Invalid route IDs are never forwarded to the API. */
@@ -130,12 +131,12 @@ function ActorChats({
   }
   const conversations =
     list.data?.data.filter((item) =>
-      (item.patient.name || 'Client').toLowerCase().includes(query.trim().toLowerCase()),
+      (item.patient.name || 'عميل').toLowerCase().includes(query.trim().toLowerCase()),
     ) ?? []
   return (
     <Workspace
       api={api}
-      title="Chats"
+      title="الرسائل"
       active="Messages"
       navigate={navigate}
       offline={!online}
@@ -144,7 +145,7 @@ function ActorChats({
       <div
         className={`chat-layout live-chat-layout ${selected ? 'has-conversation' : 'no-conversation'}`}
       >
-        <section className="chat-list" aria-label="Conversations">
+        <section className="chat-list" aria-label="المحادثات">
           <label className="chat-search">
             <DesignIcon name="part2-03-imgSearch.svg" />
             <input
@@ -155,7 +156,7 @@ function ActorChats({
             />
           </label>
           <p className="response-promise list-promise">
-            Search only this loaded conversation page.
+            البحث يشمل المحادثات المعروضة في هذه الصفحة فقط.
           </p>
           <button
             className="soft-button new-conversation"
@@ -163,19 +164,24 @@ function ActorChats({
             disabled={!online || list.error?.status === 403}
             onClick={() => setChooser(!chooser)}
           >
-            New conversation
+            محادثة جديدة
           </button>
+          {list.error?.status === 403 && (
+            <p className="disabled-reason">
+              بدء محادثة جديدة غير متاح لحسابك حالياً. تواصل مع إدارة المنصة لتفعيل المراسلة.
+            </p>
+          )}
           {chooser && <OwnedClients api={api} select={select} />}
           {list.loading && <p role="status">جارٍ تحميل المحادثات…</p>}
           {list.error && (
             <p role="alert">
               {apiErrorMessage(list.error)}{' '}
               <button onClick={list.reload} disabled={!!list.retryAt}>
-                Retry conversations
+                إعادة تحميل المحادثات
               </button>
             </p>
           )}
-          {!!list.retryAt && <p role="status">بانتظار إعادة المحاولة على الخادم.</p>}
+          {!!list.retryAt && <p role="status">طلبات كثيرة في وقت قصير. ستعود الأزرار للعمل تلقائياً بعد لحظات.</p>}
           <div className="conversation-list">
             {conversations.map((item) => (
               <button
@@ -184,11 +190,11 @@ function ActorChats({
                 onClick={() => select(item.counterpart_id, item.patient.name)}
               >
                 <span className="chat-avatar api-avatar" aria-hidden="true">
-                  {(item.patient.name || 'Client').slice(0, 1)}
+                  {(item.patient.name || 'عميل').slice(0, 1)}
                 </span>
                 <span className="conversation-copy">
                   <span>
-                    <strong>{item.patient.name || 'Client'}</strong>
+                    <strong>{item.patient.name || 'عميل'}</strong>
                     <time>
                       {formatTimestamp(item.last_message_at, api.getUser()?.timezone || 'UTC')}
                     </time>
@@ -197,7 +203,7 @@ function ActorChats({
                     <small>
                       {item.status === 'closed' || item.can_send === false
                         ? 'محادثة مغلقة'
-                        : 'Conversation'}
+                        : 'محادثة'}
                     </small>
                     {item.unread_count > 0 && (
                       <i aria-label={`${item.unread_count} رسائل غير مقروءة`}>
@@ -218,17 +224,18 @@ function ActorChats({
                 disabled={page <= 1 || list.loading || !!list.retryAt}
                 onClick={() => setPage(page - 1)}
               >
-                Previous
+                السابق
               </button>
               <span>
-                Page {page} of {list.data.pagination.last_page}
+                صفحة {page} من {list.data.pagination.last_page}
               </span>
               <button
                 disabled={page >= list.data.pagination.last_page || list.loading || !!list.retryAt}
                 onClick={() => setPage(page + 1)}
               >
-                Next
+                التالي
               </button>
+              <PageHint page={page} last={list.data.pagination.last_page} />
             </nav>
           )}
         </section>
@@ -271,14 +278,14 @@ function OwnedClients({
     pagination: Pagination
   }>(api, `/therapists/clients?status=active&page=${page}&per_page=20`, 30000)
   return (
-    <section className="assigned-clients" aria-label="Assigned clients">
+    <section className="assigned-clients" aria-label="العملاء المسندون">
       <p>ابدأ محادثة مع عميل مسند حالياً.</p>
       {resource.loading && <p role="status">جارٍ تحميل العملاء المسندين…</p>}
       {resource.error && (
         <p role="alert">
           {apiErrorMessage(resource.error)}{' '}
           <button disabled={!!resource.retryAt} onClick={resource.reload}>
-            Retry clients
+            إعادة تحميل العملاء
           </button>
         </p>
       )}
@@ -286,7 +293,7 @@ function OwnedClients({
         .filter((client) => client.status === 'active')
         .map((client) => (
           <button key={client.id} onClick={() => select(client.id, client.full_name)}>
-            {client.full_name || 'Client'}
+            {client.full_name || 'عميل'}
           </button>
         ))}
       {resource.data?.data.length === 0 && !resource.error && <p>لا يوجد عملاء مسندون حالياً.</p>}
@@ -296,10 +303,10 @@ function OwnedClients({
             disabled={page <= 1 || resource.loading || !!resource.retryAt}
             onClick={() => setPage(page - 1)}
           >
-            Previous clients
+            العملاء السابقون
           </button>
           <span>
-            Page {page} of {resource.data.pagination.last_page}
+            صفحة {page} من {resource.data.pagination.last_page}
           </span>
           <button
             disabled={
@@ -307,8 +314,9 @@ function OwnedClients({
             }
             onClick={() => setPage(page + 1)}
           >
-            Next clients
+            العملاء التالون
           </button>
+          <PageHint page={page} last={resource.data.pagination.last_page} />
         </nav>
       )}
     </section>
@@ -502,7 +510,7 @@ function ChatThread({
       if (fileRef.current) fileRef.current.value = ''
       // A keyed replay is an old snapshot, not proof that clinical data still exists.
       // Display from an independently authorized GET rather than appending its cached body.
-      setFeedback('قبل الخادم الرسالة. جارٍ تحديث المحادثة…')
+      setFeedback('تم إرسال الرسالة. جارٍ تحديث المحادثة…')
       resource.reload()
       onReconcile()
     } catch (failure) {
@@ -527,9 +535,9 @@ function ChatThread({
         else if (failure instanceof ApiError && (failure.code?.startsWith('upload_') || failure.code?.startsWith('chat_')))
           setError(failure.message)
         else if (failure instanceof ApiError && failure.fields.attachment)
-          setError('رفض الخادم المرفق. اختر ملفاً آخر.')
+          setError('لم يُقبل المرفق. اختر ملفاً آخر.')
         else if (failure instanceof ApiError && failure.fields.content)
-          setError('رفض الخادم نص الرسالة.')
+          setError('لم يُقبل نص الرسالة. عدّله وحاول مجدداً.')
       }
     } finally {
       lifetime.current.controllers.delete(controller)
@@ -597,7 +605,7 @@ function ChatThread({
   }
 
   return (
-    <section className="chat-thread" aria-label={`Conversation with ${threadName}`}>
+    <section className="chat-thread" aria-label={`محادثة مع ${threadName}`}>
       <header className="chat-thread-header">
         <button
           className="thread-back icon-button"
@@ -620,12 +628,12 @@ function ChatThread({
           <p role="alert">
             {apiErrorMessage(resource.error)}{' '}
             <button disabled={!!resource.retryAt} onClick={resource.reload}>
-              Retry conversation
+              إعادة تحميل المحادثة
             </button>
           </p>
         )}
-        {!!resource.retryAt && <p role="status">بانتظار إعادة المحاولة على الخادم.</p>}
-        {resource.data && !resource.error && messages.length === 0 && <p>No messages yet.</p>}
+        {!!resource.retryAt && <p role="status">طلبات كثيرة في وقت قصير. ستعود الأزرار للعمل تلقائياً بعد لحظات.</p>}
+        {resource.data && !resource.error && messages.length === 0 && <p>لا توجد رسائل بعد.</p>}
         {!resource.error &&
           messages.map((message) => (
             <div
@@ -638,13 +646,13 @@ function ChatThread({
                   disabled={downloadBusy || !online || !!resource.retryAt}
                   onClick={() => void download(message)}
                 >
-                  Download {message.attachment.name} ({Math.ceil(message.attachment.size / 1024)}{' '}
-                  KB)
+                  تنزيل {message.attachment.name} ({Math.ceil(message.attachment.size / 1024)}{' '}
+                  كيلوبايت)
                 </button>
               )}
               <time>
                 {formatTimestamp(message.sent_at, api.getUser()?.timezone || 'UTC')}
-                {message.sender_id === actor ? (message.is_read ? ' · Read' : ' · Sent') : ''}
+                {message.sender_id === actor ? (message.is_read ? ' · مقروءة' : ' · مُرسلة') : ''}
               </time>
             </div>
           ))}
@@ -657,8 +665,7 @@ function ChatThread({
           </button>
         )}
         <p>
-          Opening this history marks all incoming messages in this conversation as read.
-          Notifications are separate.
+          فتح هذه المحادثة يجعل كل رسائلها الواردة مقروءة. الإشعارات تُدار بشكل منفصل.
         </p>
         {readError && (
           <p role="alert">
@@ -667,18 +674,27 @@ function ChatThread({
               disabled={!!resource.retryAt || !online}
               onClick={() => void markRead(unreadSignature)}
             >
-              Retry marking messages read
+              إعادة محاولة وضع الرسائل كمقروءة
             </button>
           </p>
         )}
       </div>
       {closed && (
         <p role="status">
-          This conversation is closed. You can read history and download attachments, but cannot
-          send messages.
+          هذه المحادثة مغلقة. يمكنك قراءة الرسائل السابقة وتنزيل المرفقات، ولا يمكنك إرسال رسائل
+          جديدة؛ لذلك حقل الكتابة وزرّا الإرفاق والإرسال متوقفة.
         </p>
       )}
       {conflict && <p role="status">توقّف الإرسال مؤقتاً أثناء تحديث المحادثة الحالية.</p>}
+      {denied && (
+        <p role="status">الكتابة والإرسال متوقفان لأن هذه المحادثة غير متاحة لك حالياً.</p>
+      )}
+      {!denied && !closed && !conflict && !resource.data && (
+        <p role="status">يعمل حقل الكتابة وزرّا الإرفاق والإرسال بعد اكتمال تحميل المحادثة.</p>
+      )}
+      {!readOnly && online && !resource.retryAt && !sending && !pendingRequest && !draft.trim() && !file && (
+        <p className="disabled-reason">يعمل زر الإرسال بعد كتابة رسالة أو إرفاق ملف.</p>
+      )}
       <form className="message-composer" onSubmit={(event) => void send(event)}>
         <button
           type="button"
@@ -698,7 +714,7 @@ function ChatThread({
           onChange={(event) => chooseFile(event.target.files?.[0] || null)}
         />
         <input
-          aria-label="Message"
+          aria-label="الرسالة"
           placeholder={closed ? 'هذه المحادثة للقراءة فقط' : 'اكتب رسالتك للعميل…'}
           maxLength={4000}
           value={draft}
@@ -717,7 +733,7 @@ function ChatThread({
       </form>
       {file && (
         <p className="demo-feedback">
-          Attachment: {file.name}{' '}
+          المرفق: {file.name}{' '}
           <button
             disabled={!!pendingRequest}
             onClick={() => {
@@ -725,15 +741,15 @@ function ChatThread({
               if (fileRef.current) fileRef.current.value = ''
             }}
           >
-            Remove attachment
+            إزالة المرفق
           </button>
         </p>
       )}
       {sending && <p role="status">جارٍ إرسال الرسالة…</p>}
       {pendingRequest && !sending && (
         <p role="status">
-          Your draft is retained. Retry sends this exact message with the same request key; no
-          delivery is assumed.
+          لم يتأكد إرسال رسالتك وهي ما زالت محفوظة هنا. اضغط زر الإرسال لإعادة المحاولة؛ لن
+          تُرسل الرسالة مرتين. لا يمكن تعديلها أو تغيير المرفق قبل إتمام إعادة الإرسال.
         </p>
       )}
       {error && (

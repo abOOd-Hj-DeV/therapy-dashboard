@@ -152,7 +152,7 @@ function expectArabicWallet(container: HTMLElement) {
   const labels = Array.from(container.querySelectorAll('[aria-label], [title], [placeholder], img[alt]'))
     .flatMap((element) => ['aria-label', 'title', 'placeholder', 'alt'].map((name) => element.getAttribute(name)))
     .join(' ')
-  const text = (container.textContent ?? '').replace(/\p{Nd}(?:[\p{Nd}.,]*\p{Nd})?\s+EUR\b/gu, '')
+  const text = (container.textContent ?? '')
   expect(`${text} ${labels}`).not.toMatch(/\p{Script=Latin}/u)
 }
 
@@ -182,7 +182,7 @@ describe('live wallet Arabic UI', () => {
     fireEvent.click(screen.getByRole('button', { name: 'إغلاق الإشعارات' }))
     const tabs = within(screen.getByRole('navigation', { name: 'أقسام المحفظة' }))
     fireEvent.click(tabs.getByRole('button', { name: 'الأرباح' }))
-    await screen.findByText('175.00 EUR')
+    await screen.findByText('175.00 يورو')
     expectArabicWallet(view.container)
     fireEvent.click(tabs.getByRole('button', { name: 'طلبات السحب' }))
     expect(screen.getByText('مرفوض')).toBeInTheDocument()
@@ -214,7 +214,7 @@ describe('live wallet summary and history', () => {
   it.each([
     ['SAR', 'ر.س'],
     ['USD', '$'],
-    ['SARK', 'SARK'],
+    ['SARK', 'بعملة المحفظة'],
   ])('labels net earnings and formats the API currency %s', async (currency, displayCurrency) => {
     await harness({ wallet: summary({ currency, earned: 154.25 }) })
     await ready()
@@ -234,12 +234,12 @@ describe('live wallet summary and history', () => {
     expect(h.transport.mock.calls[0][0]).toBe(
       'https://wallet.example.test/api/v1/therapists/wallet',
     )
-    expect(screen.getAllByText('150.00 CUSTOM')).toHaveLength(2)
-    expect(screen.getAllByText('88.00 CUSTOM')).toHaveLength(3)
+    expect(screen.getAllByText('150.00 بعملة المحفظة')).toHaveLength(2)
+    expect(screen.getAllByText('88.00 بعملة المحفظة')).toHaveLength(3)
     const reserved = screen.getByText('محجوز لطلبات السحب').closest('article')!
-    expect(within(reserved).getByText('12.00 CUSTOM')).toBeInTheDocument()
+    expect(within(reserved).getByText('12.00 بعملة المحفظة')).toBeInTheDocument()
     expect(
-      within(screen.getByText('أرباح معلّقة').closest('article')!).getByText('45.00 CUSTOM'),
+      within(screen.getByText('أرباح معلّقة').closest('article')!).getByText('45.00 بعملة المحفظة'),
     ).toBeInTheDocument()
     expect(screen.getByText('الجلسات المدفوعة المكتملة')).toBeInTheDocument()
     expect(screen.getByText('جلسات الباقة المكتسبة')).toBeInTheDocument()
@@ -393,7 +393,7 @@ describe('manual withdrawal request', () => {
     expect(init.signal).toBeInstanceOf(AbortSignal)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     await ready()
-    await waitFor(() => expect(screen.getAllByText('74.50 EUR')).toHaveLength(3))
+    await waitFor(() => expect(screen.getAllByText('74.50 يورو')).toHaveLength(3))
     expect(
       screen.queryByText(/Successfully transferred|Withdrawal successful/i),
     ).not.toBeInTheDocument()
@@ -435,7 +435,7 @@ describe('manual withdrawal request', () => {
     await ready()
     openAndFill('25')
     review()
-    expect(screen.getByRole('alert')).toHaveTextContent('30.00 EUR')
+    expect(screen.getByRole('alert')).toHaveTextContent('30.00 يورو')
     fireEvent.change(screen.getByLabelText('مبلغ السحب'), { target: { value: '30' } })
     fireEvent.change(screen.getByLabelText('حساب الدفع'), { target: { value: '   ' } })
     review()
@@ -451,7 +451,7 @@ describe('manual withdrawal request', () => {
     const h = await harness({ wallet })
     await ready()
     expect(screen.getByRole('button', { name: 'طلب سحب' })).toBeDisabled()
-    expect(screen.getByText(reason)).toBeInTheDocument()
+    expect(screen.getAllByText(reason).length).toBeGreaterThan(0)
     expect(h.posts()).toHaveLength(0)
   })
   it('prevents rapid duplicate submission and modal dismissal during an in-flight POST', async () => {

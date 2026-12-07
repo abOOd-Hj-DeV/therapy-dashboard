@@ -26,18 +26,18 @@ type ContentType =
 
 const contentTypes: readonly { id: ContentType; label: string; icon: string }[] = [
   { id: 'exercise', label: 'تمرين تفاعلي', icon: 'r5-create-wizard-exercise.svg' },
-  { id: 'video', label: 'Video', icon: 'r5-create-wizard-video.svg' },
-  { id: 'audio', label: 'Audio', icon: 'r5-create-wizard-audio.svg' },
+  { id: 'video', label: 'فيديو', icon: 'r5-create-wizard-video.svg' },
+  { id: 'audio', label: 'صوت', icon: 'r5-create-wizard-audio.svg' },
   { id: 'article', label: 'مقال / درس', icon: 'r5-create-wizard-article.svg' },
-  { id: 'worksheet', label: 'Worksheet', icon: 'r5-create-wizard-worksheet.svg' },
-  { id: 'goal', label: 'Goal', icon: 'r5-create-wizard-goal.svg' },
+  { id: 'worksheet', label: 'ورقة عمل', icon: 'r5-create-wizard-worksheet.svg' },
+  { id: 'goal', label: 'هدف', icon: 'r5-create-wizard-goal.svg' },
   { id: 'check', label: 'فحص سريع', icon: 'r5-create-wizard-check.svg' },
 ]
 
 // The therapist content API stores text, video and link items only (no file upload).
 const liveContentTypes: readonly { id: ContentType; label: string; icon: string }[] = [
   { id: 'article', label: 'مقال / درس', icon: 'r5-create-wizard-article.svg' },
-  { id: 'video', label: 'Video', icon: 'r5-create-wizard-video.svg' },
+  { id: 'video', label: 'فيديو', icon: 'r5-create-wizard-video.svg' },
   { id: 'link', label: 'رابط', icon: 'r5-create-wizard-worksheet.svg' },
 ]
 const toApiType = { article: 'text', video: 'video', link: 'link' } as const
@@ -71,7 +71,7 @@ const extraFields: Record<ContentType, ExtraField[]> = {
   ],
   article: [
     { label: 'صورة الغلاف', kind: 'upload', hint: 'انقر هنا لرفع صورة' },
-    { label: 'وقت القراءة (دقائق)', kind: 'input', hint: 'e.g. 8' },
+    { label: 'وقت القراءة (دقائق)', kind: 'input', hint: 'مثال: 8' },
   ],
   worksheet: [
     { label: 'ملف ورقة العمل', kind: 'upload', hint: 'انقر هنا لملف ورقة العمل' },
@@ -79,11 +79,11 @@ const extraFields: Record<ContentType, ExtraField[]> = {
   ],
   goal: [
     { label: 'الهدف', kind: 'input', hint: 'مثال: 5 جلسات' },
-    { label: 'المدة (أسابيع)', kind: 'input', hint: 'e.g. 4' },
+    { label: 'المدة (أسابيع)', kind: 'input', hint: 'مثال: 4' },
   ],
   check: [
-    { label: 'عدد الأسئلة', kind: 'input', hint: 'e.g. 3' },
-    { label: 'الوقت المقدر (دقائق)', kind: 'input', hint: 'e.g. 2' },
+    { label: 'عدد الأسئلة', kind: 'input', hint: 'مثال: 3' },
+    { label: 'الوقت المقدر (دقائق)', kind: 'input', hint: 'مثال: 2' },
   ],
   link: [],
 }
@@ -120,7 +120,7 @@ function LiveHomeworkWizard({ navigate, api }: { navigate: (path: string) => voi
   const item = existing.data?.content
   if (requested && !item)
     return (
-      <Workspace title="Additional Content" active="Additional Content" navigate={navigate} api={api}>
+      <Workspace title="المحتوى الإضافي" active="Additional Content" navigate={navigate} api={api}>
         <div className="homework-wizard">
           {id ? (
             <ResourceStatus resource={existing} label="المحتوى" />
@@ -205,7 +205,7 @@ function WizardForm({
   const titleError = touched && !title.trim() ? 'العنوان مطلوب للنشر.' : ''
   const needsUrl = !!live && type !== 'article'
   const bodyError = live && touched && !needsUrl && !description.trim() ? 'نص المحتوى مطلوب.' : ''
-  const urlError = touched && needsUrl && !safeExternalUrl(url.trim()) ? 'أدخل رابط HTTPS صالحاً.' : ''
+  const urlError = touched && needsUrl && !safeExternalUrl(url.trim()) ? 'أدخل رابطاً صالحاً يبدأ بـ ‎https://‎.' : ''
 
   function selectType(next: ContentType) {
     setType(next)
@@ -250,7 +250,7 @@ function WizardForm({
 
   return (
     <Workspace
-      title="Additional Content"
+      title="المحتوى الإضافي"
       active="Additional Content"
       navigate={navigate}
       api={live?.api}
@@ -267,12 +267,11 @@ function WizardForm({
           <section className="hw-form-panel" aria-labelledby="hw-form-heading">
             <h2 id="hw-form-heading">{live?.editing ? 'تعديل المحتوى' : 'إضافة محتوى جديد'}</h2>
             <p className="hw-form-subtitle">
-              Create new therapeutic content, place it in the patient’s library and preview how it
-              will appear to the patient in the app.
+              أنشئ محتوى علاجياً جديداً يُحفظ في مكتبتك، وعاين كيف سيظهر للمريض في التطبيق.
             </p>
             {draftBanner && (
               <p className="hw-draft-banner" role="status">
-                Draft saved — this copy is stored locally for review; nothing was sent to a patient.
+                حُفظت المسودة على هذا الجهاز للمراجعة فقط؛ لم يُرسل شيء لأي مريض.
               </p>
             )}
             <fieldset className="hw-type-picker">
@@ -293,7 +292,7 @@ function WizardForm({
               </div>
             </fieldset>
             <div className="hw-field">
-              <label htmlFor="hw-title">Title</label>
+              <label htmlFor="hw-title">العنوان</label>
               <input
                 id="hw-title"
                 value={title}
@@ -377,10 +376,10 @@ function WizardForm({
             {live?.status}
             <div className="hw-actions">
               <button type="button" className="hw-reset" onClick={reset}>
-                Reset
+                إعادة ضبط
               </button>
               <button type="button" className="hw-publish" onClick={publish} disabled={live?.disabled}>
-                {live?.editing ? 'حفظ التعديلات' : 'Publish'}
+                {live?.editing ? 'حفظ التعديلات' : 'نشر'}
               </button>
             </div>
           </section>
@@ -452,7 +451,7 @@ function PhoneContent({ type }: { type: ContentType }) {
         <span className="hw-article-cover" />
         <span className="hw-article-line" />
         <span className="hw-article-line short" />
-        <span className="hw-article-meta">8 min read</span>
+        <span className="hw-article-meta">قراءة 8 دقائق</span>
       </div>
     )
   if (type === 'exercise')
@@ -460,15 +459,15 @@ function PhoneContent({ type }: { type: ContentType }) {
       <div className="hw-widget-card">
         <img src={asset('r5-create-wizard-exercise.svg')} alt="" aria-hidden="true" />
         <span>تمرين تفاعلي</span>
-        <button type="button" tabIndex={-1}>Start</button>
+        <button type="button" tabIndex={-1}>ابدأ</button>
       </div>
     )
   if (type === 'worksheet')
     return (
       <div className="hw-widget-card">
         <img src={asset('r5-create-wizard-worksheet.svg')} alt="" aria-hidden="true" />
-        <span>ورقة عمل · PDF</span>
-        <button type="button" tabIndex={-1}>Open</button>
+        <span>ورقة عمل</span>
+        <button type="button" tabIndex={-1}>فتح</button>
       </div>
     )
   if (type === 'link')
@@ -476,7 +475,7 @@ function PhoneContent({ type }: { type: ContentType }) {
       <div className="hw-widget-card">
         <img src={asset('r5-create-wizard-worksheet.svg')} alt="" aria-hidden="true" />
         <span>رابط خارجي</span>
-        <button type="button" tabIndex={-1}>Open</button>
+        <button type="button" tabIndex={-1}>فتح</button>
       </div>
     )
   if (type === 'goal')
@@ -490,10 +489,10 @@ function PhoneContent({ type }: { type: ContentType }) {
     )
   return (
     <div className="hw-widget-card">
-      <span className="hw-check-question">How do you feel today?</span>
-      <span className="hw-check-option">Calm</span>
-      <span className="hw-check-option">Anxious</span>
-      <span className="hw-check-option">Tired</span>
+      <span className="hw-check-question">كيف تشعر اليوم؟</span>
+      <span className="hw-check-option">هادئ</span>
+      <span className="hw-check-option">قلِق</span>
+      <span className="hw-check-option">متعب</span>
     </div>
   )
 }

@@ -67,7 +67,7 @@ describe('API transport security', () => {
     const transport = vi.fn<typeof fetch>()
     const api = new ApiClient(base, transport)
     await api.establish(session())
-    await expect(api.get(path)).rejects.toThrow(/تُقبل فقط المسارات النسبية للـAPI\./)
+    await expect(api.get(path)).rejects.toThrow(/تعذّر إكمال الطلب: العنوان غير صالح\./)
     expect(transport).not.toHaveBeenCalled()
   })
   it('requires a session on protected routes and sends no credentials on public routes', async () => {

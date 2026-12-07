@@ -109,7 +109,7 @@ export function SwitchRequests({
       <section className="red-flags-page" aria-label="طلبات التحويل">
         {!api && (
           <p className="red-flags-demo-notice">
-            لا يوجد خادم متصل؛ لا تُعرض طلبات تحويل في العرض التجريبي.
+            لا تُعرض طلبات تحويل في العرض التجريبي.
           </p>
         )}
         {api && resource.loading && <p role="status">جارٍ تحميل طلبات التحويل...</p>}

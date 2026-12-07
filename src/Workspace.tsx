@@ -65,8 +65,7 @@ export function Workspace({
 }: WorkspaceProps) {
   const user = api?.getUser()
   const notifications = api ? [] : demoNotifications
-  const liveWallet = !!api && active === 'Wallet'
-  const notificationsLabel = liveWallet ? 'الإشعارات' : 'Notifications'
+  const notificationsLabel = 'الإشعارات'
   const params = new URLSearchParams(window.location.search)
   const initial = params.get('state')
   const [collapsed, setCollapsed] = useState(initial === 'collapsed')
@@ -161,8 +160,8 @@ export function Workspace({
     else
       setNotice(
         api
-          ? `${label}: هذه الميزة غير متاحة في ${liveWallet ? 'لوحة المعالج' : 'API المعالج'}.`
-          : `${label}: هذه الشاشة غير مضمّنة في التصاميم المتوفّرة. لا يوجد خادم متصل.`,
+          ? `${label}: هذه الميزة غير متاحة في لوحة المعالج.`
+          : `${label}: هذه الشاشة غير متاحة في العرض التجريبي.`,
       )
   }
 
@@ -197,7 +196,7 @@ export function Workspace({
       <aside ref={sidebarRef} tabIndex={expanded ? -1 : undefined} className="sidebar" aria-label="التنقل الرئيسي">
         <div>
           <header className="sidebar-header">
-            <Logo wordmark wordmarkText={liveWallet ? 'سكينة' : undefined} />
+            <Logo wordmark wordmarkText={api ? 'سكينة' : undefined} />
             <button
               className="icon-button collapse-button"
               aria-label={
@@ -273,11 +272,11 @@ export function Workspace({
                 {user?.name?.slice(0, 1) || '?'}
               </span>
             ) : (
-              <img src={asset('dashboard-imgContainer.png')} alt="Dr. Issa Alhadad" />
+              <img src={asset('dashboard-imgContainer.png')} alt="د. عيسى الحداد" />
             )}
             <span className="profile-copy">
               <strong>{api ? user?.name : 'د. عيسى الحداد'}</strong>
-              <small>{liveWallet ? 'معالج' : api ? 'Therapist' : 'معالج نفسي مرخص'}</small>
+              <small>{api ? 'معالج' : 'معالج نفسي مرخص'}</small>
             </span>
             <DesignIcon name="part2-03-imgIcon.svg" />
           </button>
@@ -304,7 +303,7 @@ export function Workspace({
                 aria-label={onSearch ? 'ابحث في المرضى' : 'البحث غير متاح'}
                 title={onSearch ? undefined : 'البحث غير متاح في هذه الصفحة.'}
                 disabled={!onSearch}
-                placeholder="ابحث..."
+                placeholder={onSearch ? 'ابحث...' : 'البحث غير متاح في هذه الصفحة'}
                 onChange={(event) => onSearch?.(event.target.value)}
               />
             </label>
@@ -318,6 +317,11 @@ export function Workspace({
             >
               <DesignIcon name="part2-03-imgSearch.svg" />
             </button>
+            {!onSearch && (
+              <span className="disabled-reason secondary-search-hint">
+                البحث غير متاح في هذه الصفحة
+              </span>
+            )}
             <button
               className="icon-button"
               aria-label={notificationsLabel}
@@ -341,7 +345,7 @@ export function Workspace({
               </g>
               <path fill="currentColor" d="M1.71967 1.71967C2.01256 1.42678 2.48744 1.42678 2.78033 1.71967L16.2803 15.2197C16.5732 15.5126 16.5732 15.9874 16.2803 16.2803C15.9874 16.5732 15.5126 16.5732 15.2197 16.2803L1.71967 2.78033C1.42678 2.48744 1.42678 2.01256 1.71967 1.71967Z" />
             </svg>
-            <span>أنت غير متصل. قد لا تكون بعض البيانات محدّثة.</span>
+            <span>أنت غير متصل بالإنترنت. قد لا تكون بعض البيانات محدّثة، وتتوقف أزرار الإرسال والحفظ حتى يعود الاتصال.</span>
           </div>
         )}
         {children}

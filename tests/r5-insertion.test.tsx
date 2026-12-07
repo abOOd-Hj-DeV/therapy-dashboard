@@ -66,7 +66,7 @@ describe('r5 care plan insertion point (refs r5-102..r5-112)', () => {
     expect(within(card).getByText('+966 50 123 4567')).toBeInTheDocument()
     expect(within(card).getByText('ahmed@example.com')).toBeInTheDocument()
     expect(within(card).getByText('باقة 8 أسابيع')).toBeInTheDocument()
-    expect(within(card).getByText('15 Jan 2024')).toBeInTheDocument()
+    expect(within(card).getByText('15\u200f/01\u200f/2024')).toBeInTheDocument()
     expect(within(card).getByText('اليوم 10:00 ص')).toBeInTheDocument()
   })
 
@@ -106,9 +106,9 @@ describe('r5 care plan insertion point (refs r5-102..r5-112)', () => {
       vi.stubEnv(key, value)
       renderPage()
       expect(screen.queryByText('سلّم النشاط')).not.toBeInTheDocument()
-      expect(screen.getByText(/غير متصل/)).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Why is this empty?' })).toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: 'Why is this empty?' }))
+      expect(screen.getByText(/مراحل خطة الرعاية غير متاحة/)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'لماذا الصفحة فارغة؟' })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'لماذا الصفحة فارغة؟' }))
       expect(screen.getByRole('status')).toHaveTextContent(/غير متاح/)
     },
   )

@@ -53,11 +53,11 @@ describe('live auth responsive styling contracts (not a rendered pixel compariso
       const phoneHelp = page === 'activate' ? /اختر بلدك للرقم المحلي/ : /لرقم محلي، اختر دولتك/
       expect(getComputedStyle(screen.getByText(phoneHelp)).fontSize).toBe('12px')
       expect(screen.queryByRole('button', { name: /Google/ })).not.toBeInTheDocument()
-      expect(screen.getByText(/رمز الوصول في الذاكرة/)).toBeInTheDocument()
+      expect(screen.getByText(/تبقى مسجّل الدخول في هذه النافذة/)).toBeInTheDocument()
       expect(root).toHaveAttribute('lang', 'ar')
       expect(root).toHaveAttribute('dir', 'rtl')
       if (page === 'activate') {
-        expect(screen.getByLabelText('رقم واتساب')).toHaveAttribute('placeholder', '09XXXXXXXX')
+        expect(screen.getByLabelText('رقم واتساب')).toHaveAttribute('placeholder', '0912345678')
       }
     },
   )
@@ -173,7 +173,7 @@ describe('visual auth-shell route semantics', () => {
     expect(screen.getByRole('button', { name: 'فتح البحث' })).toBeDisabled()
     fireEvent.click(sidebar().getByRole('button', { name: 'المرضى' }))
     expect(navigate).not.toHaveBeenCalled()
-    expect(screen.getByRole('dialog')).toHaveTextContent('لا يوجد خادم متصل.')
+    expect(screen.getByRole('dialog')).toHaveTextContent('هذه الشاشة غير متاحة في العرض التجريبي.')
   })
 
   it('keeps supported search callbacks operational', () => {

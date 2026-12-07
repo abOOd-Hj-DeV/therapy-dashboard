@@ -3,23 +3,8 @@ import { ApiClient, ApiError, apiId, externalLink, safeExternalUrl } from './api
 import { formatCalendarDate, formatTimestamp } from './display-date'
 import { Workspace } from './Workspace'
 import { Modal } from './ui'
-import {
-  CareAvatar,
-  CareStatus,
-  MutationStatus,
-  ResourceStatus,
-  careDate,
-  careInstant,
-  careMeetingLink,
-  careMeetingUrl,
-  useCareMutation,
-  useCareOnline,
-  useCareResource,
-  type CareClient,
-  type CareContent,
-  type CareResource,
-  type CareSession,
-} from './api-sessions-and-clinical-support'
+import { CareAvatar, CareStatus, MutationStatus, ResourceStatus, careDate, careInstant, careMeetingLink, careMeetingUrl, useCareMutation, useCareOnline, useCareResource, type CareClient, type CareContent, type CareResource, type CareSession } from './api-sessions-and-clinical-support'
+import { arabicLabel, assessmentLabels, complianceLabels, contentTypeLabels, enrollmentLabels, genderLabels, languageLabels, mediumLabel, paymentStatusLabel, sessionStatusLabel, verificationLabels } from './arabic-labels'
 
 type Props = { api: ApiClient; navigate: (path: string) => void }
 type SessionRead = {
@@ -179,7 +164,7 @@ function notProvided(resource: CareResource<unknown>) {
 }
 
 function ActivityStatus({ resource, label }: { resource: CareResource<unknown>; label: string }) {
-  if (notProvided(resource)) return <p>الخادم لا يوفّر {label} حالياً.</p>
+  if (notProvided(resource)) return <p>{label} غير متاح حالياً.</p>
   return <ResourceStatus resource={resource} label={label} />
 }
 type PackageOption = {
@@ -283,10 +268,10 @@ function resolvePackageOptions(data: PackageOptionsRead | null): ResolvedPackage
 function packageLabel(item: LifecyclePackage | ResolvedPackageOption) {
   const sessions =
     item.number_of_sessions === 0
-      ? 'program only'
+      ? 'برنامج فقط بلا جلسات'
       : item.number_of_sessions != null
-        ? `${item.number_of_sessions} sessions`
-        : 'sessions unavailable'
+        ? `عدد الجلسات: ${item.number_of_sessions}`
+        : 'عدد الجلسات غير متاح'
   return `${item.name} · ${sessions}`
 }
 
@@ -354,17 +339,17 @@ export function LiveCareRecord({ api, navigate }: Props) {
     >
       {!validRoute && (
         <p role="alert">
-          Select a real session or client from your owned records. A valid UUID is required.
+          الرابط غير صالح. افتح الجلسة أو المريض من قائمة الجلسات أو قائمة المرضى.
         </p>
       )}
-      <ResourceStatus resource={sessions} label="session" />
-      <ResourceStatus resource={clients} label="clients" />
+      <ResourceStatus resource={sessions} label="بيانات الجلسة" />
+      <ResourceStatus resource={clients} label="بيانات المرضى" />
       {!owned && <p role="alert">هذه الجلسة لا تخص المعالج المسجّل دخوله.</p>}
       {validRoute && owned && patientId && (
         <div
           className={`session-detail care-session-detail ${tab === 'record' ? 'show-record' : ''}`}
         >
-          <div className="detail-tabs segmented-control" role="tablist" aria-label="Session view">
+          <div className="detail-tabs segmented-control" role="tablist" aria-label="عرض الجلسة">
             {['before', 'record'].map((value) => (
               <button
                 key={value}
@@ -379,9 +364,9 @@ export function LiveCareRecord({ api, navigate }: Props) {
           </div>
           <header className="detail-header">
             <div className="detail-client">
-              <CareAvatar name={client?.full_name || 'Client'} detail />
+              <CareAvatar name={client?.full_name || 'مريض'} detail />
               <div>
-                <h2>{client?.full_name || 'هوية العميل غير متاحة'}</h2>
+                <h2>{client?.full_name || 'اسم المريض غير متاح'}</h2>
                 <p>
                   {session ? careDate(session, timezone) : 'السجل الإكلينيكي · لم تُختر جلسة'}
                 </p>
@@ -389,15 +374,14 @@ export function LiveCareRecord({ api, navigate }: Props) {
                   <>
                     <CareStatus status={session.status} />
                     <p>
-                      {session.medium} · Payment: {session.payment_status} · Price: {session.price}{' '}
-                      (currency not supplied by API)
+                      {mediumLabel(session.medium)} · الدفع: {paymentStatusLabel(session.payment_status)} · السعر: {session.price}
                     </p>
                   </>
                 )}
               </div>
             </div>
             <button className="soft-button" onClick={() => navigate('/sessions')}>
-              Back to sessions
+              العودة إلى الجلسات
             </button>
           </header>
           {session && (
@@ -452,8 +436,8 @@ export function LiveCareRecord({ api, navigate }: Props) {
                 <div key={entry.id}>
                   <span>
                     <strong>
-                      {entry.from_status ? `${entry.from_status} → ` : ''}
-                      {entry.to_status}
+                      {entry.from_status ? `من «${sessionStatusLabel(entry.from_status)}» إلى ` : ''}
+                      «{sessionStatusLabel(entry.to_status)}»
                     </strong>
                     <small>
                       {formatTimestamp(entry.created_at, timezone) || formatCalendarDate(entry.created_at)} {entry.actor?.name ? `· ${entry.actor.name}` : ''}
@@ -516,12 +500,12 @@ function SessionEditor({
     (startsAt ?? Infinity) <= now
   const meeting = careMeetingUrl(session)
   const validLink = careMeetingLink(link.trim(), session.medium)
-  const linkHint = session.medium === 'meet' ? 'استخدم رابط Google Meet لهذه الجلسة.'
-    : session.medium === 'zoom' ? 'استخدم رابط Zoom لهذه الجلسة.'
-      : session.medium === 'whatsapp' ? 'استخدم رابط WhatsApp لهذه الجلسة.'
+  const linkHint = session.medium === 'meet' ? 'استخدم رابط غوغل ميت لهذه الجلسة.'
+    : session.medium === 'zoom' ? 'استخدم رابط زوم لهذه الجلسة.'
+      : session.medium === 'whatsapp' ? 'استخدم رابط واتساب لهذه الجلسة.'
         : 'وسيلة الاجتماع لا تدعم هذا الرابط.'
-  const linkError = !link.trim() ? '' : !safeExternalUrl(link.trim()) ? 'أدخل رابط HTTPS صالحاً.'
-    : !validLink ? linkHint : linkRejected ? 'رفض الخادم رابط الاجتماع. تحقق من صيغته ونطاقه.' : ''
+  const linkError = !link.trim() ? '' : !safeExternalUrl(link.trim()) ? 'أدخل رابطاً صالحاً يبدأ بـ ‎https://‎.'
+    : !validLink ? linkHint : linkRejected ? 'لم يُقبل رابط الاجتماع. تحقق من صحته ومن أنه يخص وسيلة هذه الجلسة.' : ''
   const timezone = api.getUser()?.timezone || 'UTC'
   const reschedule = session.reschedule
   const decisionCopy: Record<NonNullable<Decision>, string> = {
@@ -531,10 +515,10 @@ function SessionEditor({
     'forfeit-cancel':
       'رفض الإلغاء مع الحسم؟ هذا يُلغي الجلسة أيضاً ويستهلك رصيد التجربة/الباقة المطبَّق. لا يبقي الموعد.',
     'approve-reschedule':
-      'الموافقة على إعادة الجدولة المطلوبة؟ يعيد الخادم فحص التوفر ويصفّر الحضور للموعد الجديد.',
+      'الموافقة على إعادة الجدولة المطلوبة؟ سيُتحقق من توفر الموعد الجديد، وسيحتاج المريض إلى تأكيد حضوره من جديد.',
     'reject-reschedule': 'رفض إعادة الجدولة المطلوبة؟ يبقى الموعد الأصلي.',
     complete:
-      'إنهاء هذه الجلسة؟ التقرير مرئي للمريض. الإنهاء يتطلب حضوراً مؤكداً من الخادم للموعد الحالي.',
+      'إنهاء هذه الجلسة؟ التقرير مرئي للمريض. الإنهاء يتطلب أن يكون المريض قد أكّد حضوره للموعد الحالي.',
     report:
       session.status === 'confirmed'
         ? 'إرسال هذا التقرير المرئي للمريض وإنهاء الجلسة؟ هذا ليس حفظ مسودة.'
@@ -562,7 +546,7 @@ function SessionEditor({
         if (action === 'report' || action === 'complete') setReportDraft(null)
         setDecision(null)
       },
-      success: 'حُدّثت الجلسة على الخادم.',
+      success: 'تم تحديث الجلسة.',
     })
   }
   async function saveLink(event: FormEvent) {
@@ -573,7 +557,7 @@ function SessionEditor({
       `/sessions/${apiId(session.id)}/link`,
       { link: link.trim() },
       {
-        success: 'حُفظ رابط الاجتماع على الخادم.',
+        success: 'تم حفظ رابط الاجتماع.',
         onFieldError: (fields) => {
           if (!fields.includes('link')) return false
           setLinkRejected(true)
@@ -592,16 +576,16 @@ function SessionEditor({
             disabled={!canEdit || session.payment_status === 'pending'}
             onClick={() =>
               void mutation.run(`/sessions/${apiId(session.id)}/confirm`, undefined, {
-                success: 'أُكّدت الجلسة على الخادم.',
+                success: 'تم تأكيد الجلسة.',
               })
             }
           >
-            Confirm session
+            تأكيد الجلسة
           </button>
         )}
         {open && (
           <button className="soft-button" disabled={!canEdit} onClick={() => setDecision('cancel')}>
-            Cancel session
+            إلغاء الجلسة
           </button>
         )}
         {meeting && online && ready ? (
@@ -612,28 +596,41 @@ function SessionEditor({
             rel="noopener noreferrer"
             referrerPolicy="no-referrer"
           >
-            Join meeting
+            الانضمام إلى الجلسة
           </a>
         ) : (
           <button className="teal-button" disabled>
-            Join meeting unavailable
+            الانضمام إلى الجلسة
           </button>
         )}
-        <button
-          className="soft-button"
-          disabled
-          title="يستطيع المعالجون البت في طلبات المرضى الحالية، لا اقتراح مواعيد جديدة."
-        >
-          Propose reschedule unavailable
+        <button className="soft-button" disabled>
+          اقتراح موعد جديد
         </button>
       </div>
+      {!(meeting && online && ready) && (
+        <p className="disabled-reason">
+          {session.status !== 'confirmed'
+            ? 'زر الانضمام يعمل للجلسات المؤكدة فقط.'
+            : !meeting
+              ? 'زر الانضمام متوقف لعدم وجود رابط اجتماع صالح. احفظ رابط الاجتماع أدناه ليعمل الزر.'
+              : !online
+                ? 'زر الانضمام متوقف لأنك غير متصل بالإنترنت. سيعمل عند عودة الاتصال.'
+                : 'زر الانضمام متوقف حتى يكتمل تحميل بيانات الجلسة.'}
+        </p>
+      )}
+      <p className="disabled-reason">
+        اقتراح موعد جديد غير متاح للمعالج: المريض هو من يطلب إعادة الجدولة من تطبيقه، وعندها
+        يظهر لك هنا خيار قبول الطلب أو رفضه.
+      </p>
       {session.payment_status === 'pending' && session.status === 'pending' && (
-        <p>التأكيد يتطلب دفعاً معتمداً من الخادم أو جلسة مجانية.</p>
+        <p className="disabled-reason">
+          زر تأكيد الجلسة متوقف لأن دفع المريض لم يُعتمد بعد. سيعمل الزر بعد اعتماد الدفع.
+        </p>
       )}
       {open && (
         <form className="part2-form" onSubmit={(event) => void saveLink(event)}>
           <label>
-            Meeting URL
+            رابط الاجتماع
             <input
               type="url"
               maxLength={500}
@@ -655,30 +652,33 @@ function SessionEditor({
             disabled={!canEdit || !validLink}
             type="submit"
           >
-            Save meeting link
+            حفظ رابط الاجتماع
           </button>
+          {!validLink && (
+            <p className="disabled-reason">يعمل زر الحفظ بعد إدخال رابط اجتماع صالح.</p>
+          )}
         </form>
       )}
       {session.cancellation?.pending && (
         <div className="clinical-flag">
           <h4>طلب إلغاء المريض</h4>
           <p>
-            Both decisions cancel this appointment. Rejection forfeits applicable trial/package
-            quota.
+            كلا الخيارين يلغي هذا الموعد. الفرق أن رفض الطلب يخصم الجلسة من رصيد المريض
+            (التجربة أو الباقة)، أما الموافقة فتعيدها إلى رصيده.
           </p>
           <button
             className="soft-button"
             disabled={!canEdit}
             onClick={() => setDecision('approve-cancel')}
           >
-            Approve cancellation
+            الموافقة على الإلغاء
           </button>
           <button
             className="soft-button"
             disabled={!canEdit}
             onClick={() => setDecision('forfeit-cancel')}
           >
-            Cancel with forfeiture
+            الإلغاء مع خصم الجلسة
           </button>
         </div>
       )}
@@ -758,6 +758,13 @@ function SessionEditor({
               >
                 إنهاء الجلسة
               </button>
+              {!canComplete && (
+                <p className="disabled-reason">
+                  {!session.attendance_confirmed_at
+                    ? 'زر إنهاء الجلسة وزر إرسال التقرير متوقفان حتى يؤكد المريض حضوره من تطبيقه. بعد تأكيده اضغط «تحديث حالة الجلسة».'
+                    : 'زر إنهاء الجلسة وزر إرسال التقرير متوقفان حتى يبدأ موعد الجلسة.'}
+                </p>
+              )}
             </>
           )}
           <button
@@ -773,6 +780,13 @@ function SessionEditor({
               ? 'تحديث التقرير المرئي للمريض'
               : 'إرسال التقرير وإنهاء الجلسة'}
           </button>
+          {report.trim().length < 10 && (
+            <p className="disabled-reason">
+              {session.status === 'completed'
+                ? 'يعمل زر تحديث التقرير بعد كتابة تقرير من 10 أحرف على الأقل.'
+                : 'يعمل زر إرسال التقرير بعد كتابة تقرير من 10 أحرف على الأقل.'}
+            </p>
+          )}
         </div>
       )}
       <MutationStatus mutation={mutation} refreshed={ready} />
@@ -825,18 +839,18 @@ function RecommendationDetails({ recommendation }: { recommendation: CareRecomme
       <span>
         <strong>
           <RecommendationStatusText recommendation={recommendation} />
-          {recommendation.revision != null && ` · Revision ${recommendation.revision}`}
+          {recommendation.revision != null && ` · المراجعة ${recommendation.revision}`}
         </strong>
         {recommendation.note && <p>{recommendation.note}</p>}
-        {recommendation.program && <p>Program: {recommendation.program.name}</p>}
-        {recommendation.package && <p>Recommended package: {packageLabel(recommendation.package)}</p>}
+        {recommendation.program && <p>البرنامج: {recommendation.program.name}</p>}
+        {recommendation.package && <p>الباقة المرشحة: {packageLabel(recommendation.package)}</p>}
         {recommendation.selected_package && (
           <p>
-            {selectedAlternative ? 'Patient selected alternative: ' : 'Patient selected package: '}
+            {selectedAlternative ? 'الباقة البديلة التي اختارها المريض: ' : 'الباقة التي اختارها المريض: '}
             {packageLabel(recommendation.selected_package)}
           </p>
         )}
-        {recommendation.decision_reason && <p>Patient decision reason: {recommendation.decision_reason}</p>}
+        {recommendation.decision_reason && <p>سبب قرار المريض: {recommendation.decision_reason}</p>}
       </span>
     </div>
   )
@@ -963,11 +977,11 @@ function RecommendationEditor({
     if (!canCompose || !safeCategoryId) return
     const selectedPackage = selectableOptions.find((option) => option.id === packageId)
     if (!selectedPackage) {
-      setFormError('اختر باقة منشورة من نفس وسم التشخيص قبل الحفظ.')
+      setFormError('اختر باقة منشورة من نفس فئة التشخيص قبل الحفظ.')
       return
     }
     if (selectedPackage.categoryId !== safeCategoryId) {
-      setFormError('لا يمكن اختيار باقة من وسم علاجي مختلف.')
+      setFormError('لا يمكن اختيار باقة من فئة علاجية مختلفة.')
       return
     }
     setFormError('')
@@ -984,7 +998,7 @@ function RecommendationEditor({
       },
       {
         method: 'POST',
-        success: 'حُفظت توصية البرنامج والباقة على الخادم.',
+        success: 'تم حفظ توصية البرنامج والباقة.',
         onSuccess: () => setEditing(false),
       },
     )
@@ -994,16 +1008,16 @@ function RecommendationEditor({
     <div className="outcome-card care-recommendation-editor">
       <h3>توصية ما بعد الجلسة الأولى</h3>
       <p>
-        الترشيح العلاجي يربط التشخيص بباقة منشورة من نفس الوسم العلاجي والبرنامج.
+        الترشيح العلاجي يربط التشخيص بباقة منشورة من نفس الفئة العلاجية والبرنامج.
       </p>
-      <ResourceStatus resource={careContext} label="care context" />
+      <ResourceStatus resource={careContext} label="بيانات خطة المريض" />
       {contextReady && (
         <>
           {context.diagnosis ? (
             <div className="previous-note">
               <span>
                 <strong>
-                  التشخيص: {entityCategory(context.diagnosis)?.name_ar || 'وسم غير متاح'}
+                  التشخيص: {entityCategory(context.diagnosis)?.name_ar || 'الفئة غير متاحة'}
                 </strong>
                 <p>
                   الشدة: {context.diagnosis.severity_text || 'غير مسجل'} ·{' '}
@@ -1037,24 +1051,30 @@ function RecommendationEditor({
                   : 'إنشاء توصية'}
             </button>
           )}
+          {eligible && editing && (
+            <p className="disabled-reason">نموذج التوصية مفتوح أدناه؛ احفظه لإتمام التوصية.</p>
+          )}
+          {eligible && !editing && !ready && (
+            <p className="disabled-reason">يعمل زر التوصية بعد اكتمال تحميل بيانات الجلسة.</p>
+          )}
         </>
       )}
       {editing && (
         <form className="part2-form" onSubmit={(event) => void save(event)}>
-          <ResourceStatus resource={packageOptions} label="package options" />
+          <ResourceStatus resource={packageOptions} label="الباقات المتاحة" />
           {!fixedCategoryId && (
             <label>
-              الوسم العلاجي للتشخيص
+              الفئة العلاجية للتشخيص
               <select
-                aria-label="الوسم العلاجي للتشخيص"
+                aria-label="الفئة العلاجية للتشخيص"
                 required
                 value={categoryId}
                 onChange={(event) => changeCategory(event.target.value)}
               >
-                <option value="">اختر الوسم العلاجي</option>
+                <option value="">اختر الفئة العلاجية</option>
                 {categoryOptions.map((category) => (
                   <option key={category.id} value={category.id}>
-                    {category.name_ar} ({category.key})
+                    {category.name_ar}
                   </option>
                 ))}
               </select>
@@ -1062,7 +1082,7 @@ function RecommendationEditor({
           )}
           {fixedCategoryId && diagnosisCategory && (
             <p>
-              الوسم العلاجي للتشخيص: {diagnosisCategory.name_ar} ({diagnosisCategory.key})
+              الفئة العلاجية للتشخيص: {diagnosisCategory.name_ar}
             </p>
           )}
           {!fixedCategoryId &&
@@ -1070,7 +1090,7 @@ function RecommendationEditor({
             !packageOptions.error &&
             categoryChoices.length === 0 && (
               <p role="alert">
-                لا توجد باقات منشورة مرتبطة ببرنامج ووسم علاجي، فلا يمكن إنشاء توصية. اطلب من الإدارة نشر باقة لبرنامج من لوحة الإدارة (باقات الاشتراك) ثم حدّث الصفحة.
+                لا توجد باقات منشورة مرتبطة ببرنامج وفئة علاجية، فلا يمكن إنشاء توصية. اطلب من الإدارة نشر باقة لبرنامج من لوحة الإدارة (باقات الاشتراك) ثم حدّث الصفحة.
               </p>
             )}
           <label>
@@ -1094,14 +1114,14 @@ function RecommendationEditor({
           <label>
             الباقة
             <select
-              aria-label="Package"
+              aria-label="الباقة"
               required
               disabled={!safeCategoryId || packageOptions.loading || !!packageOptions.error}
               value={packageId}
               onChange={(event) => setPackageId(event.target.value)}
             >
               <option value="">
-                {safeCategoryId ? 'اختر باقة من نفس الوسم' : 'اختر الوسم أولاً'}
+                {safeCategoryId ? 'اختر باقة من نفس الفئة' : 'اختر الفئة أولاً'}
               </option>
               {selectableOptions.map((option) => (
                 <option key={option.id} value={option.id}>
@@ -1123,7 +1143,7 @@ function RecommendationEditor({
             !packageOptions.error &&
             packageOptions.data &&
             selectableOptions.length === 0 && (
-              <p role="alert">لا توجد باقات منشورة لهذا الوسم. اطلب من الإدارة نشر باقة له.</p>
+              <p role="alert">لا توجد باقات منشورة لهذه الفئة. اطلب من الإدارة نشر باقة لها.</p>
             )}
           <label>
             ملاحظة التوصية
@@ -1147,6 +1167,25 @@ function RecommendationEditor({
           >
             حفظ التوصية
           </button>
+          {(!safeCategoryId || !packageId) && !packageOptions.loading && !packageOptions.error && (
+            <p className="disabled-reason">
+              {!safeCategoryId
+                ? categoryChoices.length === 0
+                  ? 'زر الحفظ وقائمة الباقات متوقفان لأن الإدارة لم تنشر بعد باقة مرتبطة ببرنامج وفئة علاجية. بعد نشرها حدّث الصفحة.'
+                  : 'اختر الفئة العلاجية أولاً لتظهر الباقات، ثم اختر باقة ليعمل زر الحفظ.'
+                : selectableOptions.length === 0
+                  ? 'زر الحفظ متوقف لعدم وجود باقة منشورة لهذه الفئة. بعد أن تنشر الإدارة باقة حدّث الصفحة.'
+                  : 'اختر باقة ليعمل زر الحفظ.'}
+            </p>
+          )}
+          {packageOptions.loading && (
+            <p className="disabled-reason">زر الحفظ وقائمة الباقات متوقفان حتى يكتمل تحميل الباقات.</p>
+          )}
+          {!!packageOptions.error && (
+            <p className="disabled-reason">
+              زر الحفظ وقائمة الباقات متوقفان لتعذّر تحميل الباقات. اضغط «إعادة تحميل الباقات المتاحة» أعلاه.
+            </p>
+          )}
         </form>
       )}
       <MutationStatus mutation={mutation} refreshed={contextReady} />
@@ -1175,13 +1214,13 @@ function CareContextPanel({
       <p className="section-caption">
         ملخص التشخيص والتوصية والبرنامج والاشتراك والتقدم؛ ليس بديلاً عن السجل التفصيلي.
       </p>
-      <ResourceStatus resource={resource} label="care context" />
+      <ResourceStatus resource={resource} label="بيانات خطة المريض" />
       {context && !resource.error && (
         <>
           <h4>التشخيص والتوصية</h4>
           {context.diagnosis ? (
             <p>
-              {diagnosisCategory?.name_ar || 'وسم غير متاح'} · Severity:{' '}
+              {diagnosisCategory?.name_ar || 'الفئة غير متاحة'} · الشدة:{' '}
               {context.diagnosis.severity_text || 'غير مسجل'} ·{' '}
               {formatTimestamp(context.diagnosis.created_at, timezone) || 'التاريخ غير متاح'}
             </p>
@@ -1211,20 +1250,20 @@ function CareContextPanel({
               </div>
               <div>
                 <dt>التسجيل</dt>
-                <dd>{enrollment.status}</dd>
+                <dd>{arabicLabel(enrollment.status, enrollmentLabels, 'غير معروف')}</dd>
               </div>
               <div>
                 <dt>الجلسات</dt>
                 <dd>
-                  used {enrollment.sessions_used ?? 'غير متاح'} / total{' '}
-                  {enrollment.sessions_total ?? 'غير متاح'} · remaining{' '}
+                  المستخدمة: {enrollment.sessions_used ?? 'غير متاح'} من أصل{' '}
+                  {enrollment.sessions_total ?? 'غير متاح'} · المتبقية:{' '}
                   {enrollment.sessions_remaining ?? 'غير متاح'}
                 </dd>
               </div>
               <div>
                 <dt>نسبة الإكمال</dt>
                 <dd>
-                  {enrollment.status === 'completed' ? 'completed' : enrollment.status}
+                  {arabicLabel(enrollment.status, enrollmentLabels, 'غير معروف')}
                   {enrollment.completed_at
                     ? ` · ${formatTimestamp(enrollment.completed_at, timezone) || 'التاريخ غير متاح'}`
                     : ''}
@@ -1236,9 +1275,9 @@ function CareContextPanel({
           )}
           {subscription ? (
             <p>
-              Subscription: {subscription.verification_status || 'غير متاح'} ·{' '}
-              {formatCalendarDate(subscription.start_date) || 'بدء غير متاح'} →{' '}
-              {formatCalendarDate(subscription.end_date) || 'انتهاء غير متاح'}
+              الاشتراك: {arabicLabel(subscription.verification_status, verificationLabels, 'غير متاح')} · من{' '}
+              {formatCalendarDate(subscription.start_date) || 'تاريخ بدء غير متاح'} إلى{' '}
+              {formatCalendarDate(subscription.end_date) || 'تاريخ انتهاء غير متاح'}
             </p>
           ) : (
             <p>لا يوجد اشتراك حالياً.</p>
@@ -1246,8 +1285,8 @@ function CareContextPanel({
           <h4>ملخص التقدم</h4>
           {progress ? (
             <p>
-              {progress.status || 'progress'} · modules {completedModules ?? 'غير متاح'}
-              {totalModules != null ? ` / ${totalModules}` : ' completed'}
+              {arabicLabel(progress.status, enrollmentLabels, 'التقدم')} · الوحدات المكتملة: {completedModules ?? 'غير متاح'}
+              {totalModules != null ? ` من أصل ${totalModules}` : ''}
               {progressPercent != null ? ` · ${progressPercent}%` : ''}
             </p>
           ) : (
@@ -1433,7 +1472,7 @@ function PatientActivity({
         {exerciseRows.map((item) => (
           <div key={item.id} className="previous-note">
             <span>
-              <strong>{item.title || item.exercise_key}</strong>
+              <strong>{item.title || 'تمرين'}</strong>
               <small>
                 {formatTimestamp(item.completed_at, timezone) || 'التاريخ غير متاح'} ·{' '}
                 {durationLabel(item.duration_seconds)}
@@ -1510,7 +1549,7 @@ function ClinicalEditor({
       : { body: note.trim() }
     await mutation.run(`${base}/notes`, body, {
       onSuccess: () => setNote(''),
-      success: 'أُضيفت ملاحظة المعالج الخاصة على الخادم.',
+      success: 'تمت إضافة ملاحظتك الخاصة.',
     })
   }
   return (
@@ -1518,22 +1557,22 @@ function ClinicalEditor({
       <aside className="detail-overview">
         <section className="detail-card overview-card">
           <h3>نظرة عامة على العميل</h3>
-          <ResourceStatus resource={record} label="clinical record" />
+          <ResourceStatus resource={record} label="السجل الإكلينيكي" />
           {!identityMatches && <p role="alert">السجل الإكلينيكي لا يطابق هذا المريض.</p>}
           {record.data && identityMatches && (
             <>
               <dl>
                 <div>
-                  <dt>Age</dt>
+                  <dt>العمر</dt>
                   <dd>{record.data.client.age}</dd>
                 </div>
                 <div>
-                  <dt>Language</dt>
-                  <dd>{record.data.client.language}</dd>
+                  <dt>اللغة</dt>
+                  <dd>{arabicLabel(record.data.client.language, languageLabels, 'غير محددة')}</dd>
                 </div>
                 <div>
-                  <dt>Gender</dt>
-                  <dd>{record.data.client.gender}</dd>
+                  <dt>الجنس</dt>
+                  <dd>{arabicLabel(record.data.client.gender, genderLabels, 'غير محدد')}</dd>
                 </div>
                 <div>
                   <dt>الجلسات المكتملة</dt>
@@ -1546,17 +1585,17 @@ function ClinicalEditor({
                 <div>
                   <dt>علامة السلامة</dt>
                   <dd>
-                    {record.data.clinical.safety_flag ? 'Flagged' : 'بدون علامة'} (read-only)
+                    {record.data.clinical.safety_flag ? 'توجد علامة خطر' : 'بدون علامة'} (للقراءة فقط)
                   </dd>
                 </div>
                 <div>
-                  <dt>Compliance</dt>
-                  <dd>{record.data.clinical.compliance_level || 'Unavailable'}</dd>
+                  <dt>الالتزام</dt>
+                  <dd>{arabicLabel(record.data.clinical.compliance_level, complianceLabels, 'غير متاح')}</dd>
                 </div>
               </dl>
               {record.data.clinical.latest_assessment && (
                 <p>
-                  Latest assessment: {record.data.clinical.latest_assessment.type} · Score{' '}
+                  آخر تقييم: {arabicLabel(record.data.clinical.latest_assessment.type, assessmentLabels, 'تقييم')} · الدرجة{' '}
                   {record.data.clinical.latest_assessment.score} ·{' '}
                   {formatTimestamp(record.data.clinical.latest_assessment.completed_at, timezone) || 'التاريخ غير متاح'}
                 </p>
@@ -1567,12 +1606,16 @@ function ClinicalEditor({
         <section className="detail-card checklist-card">
           <h3>مسارات غير متاحة</h3>
           <p>
-            AI suggested focus, supervisor alerts, review tracking, and automatic next-session
-            updates are not provided by this API.
+            اقتراحات التركيز الآلية، وتتبع المراجعة، والتحديث التلقائي للجلسة القادمة غير متاحة
+            حالياً.
           </p>
           <button className="soft-button" disabled>
-            Notify clinical supervisor unavailable
+            إبلاغ المشرف الإكلينيكي
           </button>
+          <p className="disabled-reason">
+            الإبلاغ اليدوي غير متاح من هذه الصفحة؛ حالات الخطر تصل إلى المشرف الإكلينيكي تلقائياً
+            وتظهر لك في صفحة «حالات الخطر».
+          </p>
         </section>
       </aside>
       <div className="detail-content">
@@ -1587,16 +1630,16 @@ function ClinicalEditor({
         <section className="detail-card notes-card">
           <h3>{tab === 'before' ? 'الملاحظات السابقة' : 'ملاحظة جديدة'}</h3>
           <p className="section-caption">
-            Private therapist notes are separate from patient-visible session reports. Notes cannot
-            be edited or deleted through this API.
+            ملاحظاتك الخاصة لا يراها المريض، وهي منفصلة عن تقارير الجلسات التي يراها. لا يمكن
+            تعديل الملاحظة أو حذفها بعد إضافتها.
           </p>
-          <ResourceStatus resource={notes} label="notes" />
+          <ResourceStatus resource={notes} label="الملاحظات" />
           {tab === 'record' && (
             <form className="part2-form" onSubmit={(event) => void addNote(event)}>
               <label>
-                New Note
+                ملاحظة جديدة
                 <textarea
-                  aria-label="New Note"
+                  aria-label="ملاحظة جديدة"
                   value={note}
                   minLength={3}
                   maxLength={5000}
@@ -1608,8 +1651,11 @@ function ClinicalEditor({
                 className="teal-button"
                 disabled={!canWrite || !notesReady || note.trim().length < 3}
               >
-                Add Note
+                إضافة الملاحظة
               </button>
+              {note.trim().length < 3 && (
+                <p className="disabled-reason">يعمل زر الإضافة بعد كتابة ملاحظة من 3 أحرف على الأقل.</p>
+              )}
             </form>
           )}
           {notes.data?.notes.map((item) => (
@@ -1617,7 +1663,7 @@ function ClinicalEditor({
               <span>
                 <small>
                   {formatTimestamp(item.created_at, timezone) || 'التاريخ غير متاح'}
-                  {item.session_id ? ' · ملاحظة جلسة' : ' · ملاحظة عميل'}
+                  {item.session_id ? ' · ملاحظة جلسة' : ' · ملاحظة عامة عن المريض'}
                 </small>
                 <p>{item.body}</p>
               </span>
@@ -1641,10 +1687,10 @@ function ClinicalEditor({
         <section className="detail-card homework-card">
           <h3>الواجبات والتمارين</h3>
           <p className="section-caption">
-            Program completion and homework submission are patient-only. Therapist visibility
-            controls do not assign or complete modules.
+            إكمال وحدات البرنامج وتسليم الواجبات يقوم بهما المريض فقط. يمكنك هنا إخفاء وحدة أو
+            إظهارها للمريض، لا إسنادها أو إكمالها عنه.
           </p>
-          <ResourceStatus resource={modules} label="modules" />
+          <ResourceStatus resource={modules} label="وحدات البرنامج" />
           {modules.data?.patient_id === patientId &&
             modules.data.programs.map((program) => (
               <div key={program.id}>
@@ -1660,14 +1706,14 @@ function ClinicalEditor({
                         readOnly
                       />
                       <span aria-hidden="true">{module.status === 'completed' ? '✓' : ''}</span>
-                      <strong>{module.status}</strong>
+                      <strong>{module.status === 'completed' ? 'مكتملة' : 'لم تكتمل بعد'}</strong>
                     </label>
                     <small>
                       {module.is_hidden
-                        ? 'Hidden'
+                        ? 'مخفية عن المريض'
                         : module.locked
-                          ? `مقفل: ${module.lock_reason || 'غير متاح'}`
-                          : 'Available'}
+                          ? `مقفلة: ${arabicLabel(module.lock_reason, { previous_module_incomplete: 'تُفتح بعد إكمال الوحدة السابقة', subscription_required: 'تتطلب اشتراكاً فعّالاً', hidden_by_therapist: 'مخفية عن المريض' }, 'غير متاحة للمريض حالياً')}`
+                          : 'متاحة للمريض'}
                     </small>
                     {module.homework_prompt && <p>{module.homework_prompt}</p>}
                     {module.homework_prompt && !module.homework && (
@@ -1678,7 +1724,7 @@ function ClinicalEditor({
                         <strong>الواجبات المسلَّمة</strong>
                         {Object.entries(module.homework).map(([key, value]) => (
                           <p key={key}>
-                            {key}: {value || 'لا يوجد رد'}
+                            {/[A-Za-z]/.test(key) ? 'الإجابة' : key}: {value || 'لا يوجد رد'}
                           </p>
                         ))}
                         <small>
@@ -1699,12 +1745,19 @@ function ClinicalEditor({
                           method: module.is_hidden ? 'DELETE' : 'POST',
                           success: module.is_hidden
                             ? 'استُعيدت رؤية الوحدة.'
-                            : 'أُخفيت الوحدة على الخادم.',
+                            : 'تم إخفاء الوحدة عن المريض.',
                         })
                       }
                     >
                       {module.is_hidden ? 'إظهار الوحدة' : 'إخفاء الوحدة'}
                     </button>
+                    {!module.is_hidden && (!module.is_hideable || module.status === 'completed') && (
+                      <p className="disabled-reason">
+                        {module.status === 'completed'
+                          ? 'لا يمكن إخفاء وحدة أكملها المريض.'
+                          : 'هذه الوحدة أساسية في البرنامج ولا يمكن إخفاؤها.'}
+                      </p>
+                    )}
                   </article>
                 ))}
               </div>
@@ -1714,10 +1767,10 @@ function ClinicalEditor({
         <section className="detail-card homework-card">
           <h3>المحتوى المعاد استخدامه المسند</h3>
           <p>
-            Content is assigned to this client across sessions. Due dates, uploads, custom-content
-            grading, Audio and Interactive types are not supported.
+            هذا المحتوى مسند إلى المريض بشكل عام وليس لجلسة بعينها. لا تتوفر حالياً مواعيد تسليم
+            ولا رفع ملفات ولا محتوى صوتي أو تفاعلي.
           </p>
-          <ResourceStatus resource={assigned} label="محتوى مسند" />
+          <ResourceStatus resource={assigned} label="المحتوى المسند" />
           {assigned.data?.map((item) => (
             <article className="assigned-homework" key={item.id}>
               <ContentText item={item} />
@@ -1730,12 +1783,12 @@ function ClinicalEditor({
                     undefined,
                     {
                       method: 'DELETE',
-                      success: 'أُزيل إسناد العميل؛ لم يُحذف عنصر المكتبة.',
+                      success: 'أُلغي إسناد المحتوى لهذا المريض، وبقي المحتوى في مكتبتك.',
                     },
                   )
                 }
               >
-                Remove assignment
+                إلغاء الإسناد
               </button>
             </article>
           ))}
@@ -1745,15 +1798,15 @@ function ClinicalEditor({
             disabled={!canWrite || !assignedReady}
             onClick={() => setHomework(true)}
           >
-            Add New Homework
+            إضافة واجب جديد
           </button>
         </section>
         {record.data && identityMatches && (
           <section className="detail-card clinical-pathway">
             <h3>سجل الجلسات الأخير</h3>
             <p>
-              These counts cover only the latest {record.data.stats.total_sessions} sessions
-              (maximum 20), not lifetime totals.
+              تعرض هذه القائمة آخر {record.data.stats.total_sessions} جلسة فقط (20 جلسة كحد
+              أقصى)، وليس كل الجلسات.
             </p>
             {record.data.sessions.map((item) => (
               <button
@@ -1763,7 +1816,7 @@ function ClinicalEditor({
                 <span>
                   <strong>{careDate(item, api.getUser()?.timezone || 'UTC')}</strong>
                   <small>
-                    {item.status} · {item.medium}
+                    {sessionStatusLabel(item.status)} · {mediumLabel(item.medium)}
                   </small>
                 </span>
               </button>
@@ -1795,7 +1848,7 @@ function ContentText({ item }: { item: CareContent }) {
   return (
     <>
       <strong>{item.title}</strong>
-      <small>{item.content_type}</small>
+      <small>{arabicLabel(item.content_type, contentTypeLabels, 'محتوى')}</small>
       {item.body && <p>{item.body}</p>}
       {url ? (
         <a
@@ -1805,7 +1858,7 @@ function ContentText({ item }: { item: CareContent }) {
           rel="noopener noreferrer"
           referrerPolicy="no-referrer"
         >
-          Open content link
+          فتح رابط المحتوى
         </a>
       ) : (
         item.url && <p>{reason}</p>
@@ -1861,7 +1914,7 @@ function ContentDialog({
       },
       {
         idempotent: true,
-        success: 'أُنشئ المحتوى وأُسند على الخادم.',
+        success: 'تم إنشاء المحتوى وإسناده للمريض.',
         onSuccess: () => {
           setTitle('')
           setBody('')
@@ -1886,10 +1939,10 @@ function ContentDialog({
       }}
     >
       <p>
-        Client-wide reusable text, video, or HTTPS link content. No file uploads or session-specific
-        homework fields.
+        يمكنك إسناد نص أو فيديو أو رابط خارجي آمن، ويبقى متاحاً للمريض في كل جلساته. رفع الملفات
+        غير متاح حالياً.
       </p>
-      <div className="segmented-control" role="tablist" aria-label="Homework source">
+      <div className="segmented-control" role="tablist" aria-label="مصدر الواجب">
         {(['library', 'create'] as const).map((value) => (
           <button
             key={value}
@@ -1906,7 +1959,7 @@ function ContentDialog({
       {tab === 'create' ? (
         <form className="part2-form" onSubmit={(event) => void create(event)}>
           <label>
-            Homework title
+            عنوان الواجب
             <input
               required
               maxLength={200}
@@ -1915,13 +1968,13 @@ function ContentDialog({
             />
           </label>
           <label>
-            Content type
+            نوع المحتوى
             <select
               value={type}
               onChange={(event) => setType(event.target.value as CareContent['content_type'])}
             >
               <option value="text">نص / مقال</option>
-              <option value="video">Video</option>
+              <option value="video">فيديو</option>
               <option value="link">رابط خارجي</option>
               <option disabled>الصوت غير متاح</option>
               <option disabled>التفاعلي غير متاح</option>
@@ -1929,7 +1982,7 @@ function ContentDialog({
           </label>
           {type === 'text' ? (
             <label>
-              Content body
+              نص المحتوى
               <textarea
                 required
                 maxLength={20000}
@@ -1939,7 +1992,7 @@ function ContentDialog({
             </label>
           ) : (
             <label>
-              HTTPS content URL
+              رابط المحتوى (يبدأ بـ ‎https://‎)
               <input
                 required
                 type="url"
@@ -1955,8 +2008,17 @@ function ContentDialog({
               !canWrite || !title.trim() || (type === 'text' ? !body.trim() : !safeExternalUrl(url))
             }
           >
-            Create and assign content
+            إنشاء المحتوى وإسناده
           </button>
+          {(!title.trim() || (type === 'text' ? !body.trim() : !safeExternalUrl(url))) && (
+            <p className="disabled-reason">
+              {!title.trim()
+                ? 'يعمل الزر بعد كتابة عنوان الواجب.'
+                : type === 'text'
+                  ? 'يعمل الزر بعد كتابة نص المحتوى.'
+                  : 'يعمل الزر بعد إدخال رابط صالح يبدأ بـ ‎https://‎.'}
+            </p>
+          )}
         </form>
       ) : (
         <>
@@ -1967,7 +2029,7 @@ function ContentDialog({
             onChange={(event) => setQuery(event.target.value)}
             placeholder="ابحث…"
           />
-          <div className="library-filters" role="group" aria-label="Content type filters">
+          <div className="library-filters" role="group" aria-label="تصفية حسب نوع المحتوى">
             {['All', 'text', 'video', 'link'].map((value) => (
               <button
                 key={value}
@@ -1975,7 +2037,7 @@ function ContentDialog({
                 className={filter === value ? 'selected' : ''}
                 onClick={() => setFilter(value)}
               >
-                {value}
+                {value === 'All' ? 'الكل' : arabicLabel(value, contentTypeLabels, 'محتوى')}
               </button>
             ))}
           </div>
@@ -1997,18 +2059,18 @@ function ContentDialog({
                         { patient_ids: [apiId(patientId)] },
                         {
                           idempotent: true,
-                          success: 'أُسند محتوى المكتبة الحالي على الخادم.',
+                          success: 'تم إسناد المحتوى للمريض.',
                         },
                       )
                     }
                   >
-                    {added ? 'Added' : '+ إضافة'}
+                    {added ? 'مُسند مسبقاً' : '+ إضافة'}
                   </button>
                 </article>
               )
             })}
             {loaded && !filtered.length && (
-              <p className="empty-result">No library content found.</p>
+              <p className="empty-result">لا يوجد محتوى مطابق في المكتبة.</p>
             )}
           </div>
         </>
@@ -2016,7 +2078,7 @@ function ContentDialog({
       <MutationStatus mutation={mutation} refreshed={loaded} />
       <footer className="form-footer">
         <button className="soft-button" disabled={mutation.busy} onClick={onClose}>
-          Close
+          إغلاق
         </button>
       </footer>
     </Modal>

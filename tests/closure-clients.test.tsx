@@ -19,7 +19,7 @@ describe('client-list bounded closure repairs', () => {
     window.history.replaceState({}, '', '/clients?state=offline')
     const { container } = render(<DemoClients navigate={vi.fn()} />)
     expect(container.querySelector('.secondary-workspace')).toHaveClass('secondary-offline')
-    expect(screen.getByRole('status')).toHaveTextContent('أنت غير متصل. قد لا تكون بعض البيانات محدّثة.')
+    expect(screen.getByRole('status')).toHaveTextContent('أنت غير متصل بالإنترنت. قد لا تكون بعض البيانات محدّثة، وتتوقف أزرار الإرسال والحفظ حتى يعود الاتصال.')
     expect(container.querySelector('.demo-client-list')).toHaveAttribute('data-density', 'spacious')
     expect(css).toMatch(/\.demo-client-list \.secondary-offline :is\(\.sidebar, \.secondary-topbar, \.demo-client-list-toolbar, \.demo-client-list-grid, \.demo-client-list-add-row\) \{\s*opacity: \.5;/)
     expect(css).toMatch(/\.demo-client-list \.secondary-offline-banner \{[^}]*border: 1px solid #ffb900;[^}]*background: #fff4cc;[^}]*color: #fa7800;/)

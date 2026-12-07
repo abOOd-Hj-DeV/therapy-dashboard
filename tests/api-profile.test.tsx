@@ -273,7 +273,7 @@ describe('live Profile API integration', () => {
   })
 
   it.each([
-    [0, 'تعذّر الاتصال بالخادم'],
+    [0, 'تعذّر الاتصال.'],
     [503, 'تعذّر إكمال الطلب'],
   ])('shows withdrawal error %s in the confirmation without reporting success', async (status, message) => {
     const { api } = await client((call) => {
@@ -351,7 +351,7 @@ describe('live Profile API integration', () => {
   it.each([
     [422, 'لا توجد تعديلات'],
     [429, 'تم إرسال طلبات كثيرة'],
-    [0, 'تعذّر الاتصال بالخادم'],
+    [0, 'تعذّر الاتصال.'],
   ])('explains profile-submission error %s in Arabic', async (status, message) => {
     const { api } = await client((call) => {
       if (call.method !== 'POST') return
@@ -374,11 +374,11 @@ describe('live Profile API integration', () => {
     render(<Profile page="settings" api={api} navigate={vi.fn()} />)
     await loaded()
     fireEvent.click(screen.getByRole('button', { name: /إدارة أوقات العمل/ }))
-    expect(modal().getByText(/All times are wall-clock hours in Asia\/Amman/)).toBeInTheDocument()
-    expect(modal().getByLabelText('monday start 2')).toHaveValue('13:00')
-    change('monday end 1', '11:30')
+    expect(modal().getByText(/كل الأوقات حسب/)).toBeInTheDocument()
+    expect(modal().getByLabelText('بداية الفترة 2 يوم الاثنين')).toHaveValue('13:00')
+    change('نهاية الفترة 1 يوم الاثنين', '11:30')
     fireEvent.click(modal().getByRole('button', { name: 'حفظ التغييرات' }))
-    await screen.findByText(/حُدّثت ساعات العمل على الخادم\. المواعيد الحالية لم تُلغَ\./)
+    await screen.findByText(/تم تحديث ساعات العمل\. المواعيد الحالية لم تُلغَ\./)
     expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({
       availability: {
         monday: ['09:00-11:30', '13:00-17:00'],
@@ -397,13 +397,13 @@ describe('live Profile API integration', () => {
     render(<Profile page="settings" api={api} navigate={vi.fn()} />)
     await loaded()
     fireEvent.click(screen.getByRole('button', { name: /إدارة أوقات العمل/ }))
-    change('monday end 1', '14:00')
-    fireEvent.submit(modal().getByLabelText('monday end 1').closest('form')!)
-    expect(screen.getByRole('alert')).toHaveTextContent('non-overlapping')
-    change('monday end 1', '12:00')
-    fireEvent.click(modal().getByRole('button', { name: 'Add wednesday window' }))
-    fireEvent.submit(modal().getByLabelText('wednesday start 1').closest('form')!)
-    expect(screen.getByRole('alert')).toHaveTextContent('complete')
+    change('نهاية الفترة 1 يوم الاثنين', '14:00')
+    fireEvent.submit(modal().getByLabelText('نهاية الفترة 1 يوم الاثنين').closest('form')!)
+    expect(screen.getByRole('alert')).toHaveTextContent('غير متداخلة')
+    change('نهاية الفترة 1 يوم الاثنين', '12:00')
+    fireEvent.click(modal().getByRole('button', { name: 'إضافة فترة ليوم الأربعاء' }))
+    fireEvent.submit(modal().getByLabelText('بداية الفترة 1 يوم الأربعاء').closest('form')!)
+    expect(screen.getByRole('alert')).toHaveTextContent('كاملة')
     expect(calls.filter((call) => call.method !== 'GET')).toHaveLength(0)
   })
 
@@ -424,7 +424,7 @@ describe('live Profile API integration', () => {
     change('تأكيد كلمة المرور الجديدة', 'new-test-password1')
     fireEvent.click(modal().getByRole('button', { name: 'حفظ التغييرات' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'كلمة المرور الحالية: Please check this field.',
+      'كلمة المرور الحالية: تحقق من هذا الحقل.',
     )
     expect(modal().getByLabelText('كلمة المرور الحالية')).toHaveValue('old-test-password')
     expect(calls.find((call) => call.path === '/auth/user/password')).toMatchObject({
@@ -474,7 +474,7 @@ describe('live Profile API integration', () => {
       render(<Profile page="settings" api={api} navigate={navigate} />)
       await loaded()
       fireEvent.click(screen.getByRole('button', { name: 'تسجيل الخروج' }))
-      expect(modal().getByText(/remote revocation is unknown/)).toBeInTheDocument()
+      expect(modal().getByText(/قد لا يكتمل إنهاء الجلسة تماماً/)).toBeInTheDocument()
       const button = modal().getByRole('button', { name: 'تسجيل الخروج' })
       fireEvent.click(button)
       fireEvent.click(button)
@@ -520,16 +520,16 @@ describe('live Profile API integration', () => {
     render(<Profile page="settings" api={api} navigate={vi.fn()} />)
     await loaded()
     fireEvent.click(screen.getByRole('button', { name: /الإجازات والاستراحات/ }))
-    await screen.findByText('لا توجد فترات حظر.')
-    change('Start date', period.start_date)
+    await screen.findByText('لا توجد إجازات مسجّلة.')
+    change('تاريخ البدء', period.start_date)
     change('تاريخ الانتهاء (اختياري)', period.end_date)
     change('السبب (اختياري)', 'Travel')
-    fireEvent.click(modal().getByRole('button', { name: 'إضافة فترة حظر' }))
-    await screen.findByText(/previous result is uncertain/)
-    expect(modal().getByLabelText('Start date')).toBeDisabled()
-    expect(screen.queryByText('أُضيفت فترة الحظر على الخادم.')).not.toBeInTheDocument()
+    fireEvent.click(modal().getByRole('button', { name: 'إضافة إجازة' }))
+    await screen.findByText(/لم تتأكد نتيجة الإرسال السابق/)
+    expect(modal().getByLabelText('تاريخ البدء')).toBeDisabled()
+    expect(screen.queryByText('تمت إضافة فترة الإجازة.')).not.toBeInTheDocument()
     fireEvent.click(modal().getByRole('button', { name: 'إعادة الإرسال نفسه' }))
-    await screen.findByText('أُضيفت فترة الحظر على الخادم.')
+    await screen.findByText('تمت إضافة فترة الإجازة.')
     const posts = calls.filter((call) => call.method === 'POST')
     expect(posts).toHaveLength(2)
     expect(posts[0].headers.get('Idempotency-Key')).toBe(posts[1].headers.get('Idempotency-Key'))
@@ -539,18 +539,18 @@ describe('live Profile API integration', () => {
       reason: 'Travel',
     })
     const remove = await screen.findByRole('button', {
-      name: 'Remove blocked period 1 Jan 2090',
+      name: 'حذف الإجازة 01\u200f/01\u200f/2090',
     })
     fireEvent.click(remove)
     await screen.findByRole('alert')
     expect(screen.getByText('Travel')).toBeInTheDocument()
     fireEvent.click(remove)
-    await screen.findByText('أُزيلت فترة الحظر على الخادم.')
+    await screen.findByText('تمت إزالة فترة الإجازة.')
     expect(calls.filter((call) => call.method === 'DELETE').map((call) => call.path)).toEqual([
       `/therapists/me/blocked-periods/${periodId}`,
       `/therapists/me/blocked-periods/${periodId}`,
     ])
-    await screen.findByText('لا توجد فترات حظر.')
+    await screen.findByText('لا توجد إجازات مسجّلة.')
   })
 
   it('loads paginated public FAQs as escaped text, and makes unsupported features unavailable without writes', async () => {
@@ -570,21 +570,21 @@ describe('live Profile API integration', () => {
     )
     const { rerender } = render(<Profile page="help" api={api} navigate={vi.fn()} />)
     await loaded()
-    fireEvent.click(screen.getByRole('button', { name: /FAQs/ }))
+    fireEvent.click(screen.getByRole('button', { name: /الأسئلة الشائعة/ }))
     await screen.findByText('<b>Published question</b>')
     expect(screen.getByText('<script>not executed</script>').querySelector('script')).toBeNull()
     expect(calls.find((call) => call.path.startsWith('/faqs'))?.headers.has('Authorization')).toBe(
       false,
     )
-    fireEvent.click(modal().getByRole('button', { name: 'Next FAQs' }))
-    await screen.findByText('Page 2 of 2')
+    fireEvent.click(modal().getByRole('button', { name: 'التالي' }))
+    await screen.findByText('صفحة 2 من 2')
     fireEvent.click(modal().getByRole('button', { name: 'إغلاق الحوار' }))
-    fireEvent.click(screen.getByRole('button', { name: /Contact support/ }))
+    fireEvent.click(screen.getByRole('button', { name: /التواصل مع الدعم/ }))
     expect(modal().getByRole('button', { name: 'إرسال الرسالة (غير متاح)' })).toBeDisabled()
     fireEvent.click(modal().getByRole('button', { name: 'إغلاق الحوار' }))
     rerender(<Profile page="settings" api={api} navigate={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: /إعدادات الإشعارات/ }))
-    expect(modal().getByRole('button', { name: 'Save Preferences (unavailable)' })).toBeDisabled()
+    expect(modal().getByRole('button', { name: 'حفظ التفضيلات' })).toBeDisabled()
     expect(
       modal()
         .getAllByRole('switch')
@@ -622,7 +622,7 @@ describe('live Profile API integration', () => {
         : undefined,
     )
     render(<Profile page="profile" api={api} navigate={vi.fn()} />)
-    expect(await screen.findByRole('alert')).toHaveTextContent('active, phone-verified therapist')
+    expect(await screen.findByRole('alert')).toHaveTextContent('حساب معالج مفعّلاً وموثّق رقم الجوال')
     expect(calls.map((call) => call.path)).toEqual(['/auth/user'])
   })
 })

@@ -51,8 +51,8 @@ describe('bounded profile closure width contracts (not visual acceptance)', () =
     expect(css).toMatch(/\.remaining-modal\.logout-modal\s*\{\s*width: 330px;/)
     const logoutRule = css.match(/\.remaining-modal\.logout-modal\s*\{([^}]+)\}/)?.[1]
     expect(logoutRule).not.toMatch(/(?:^|[;{\s])(?:max-|min-)?height\s*:/)
-    expect(dialog).toHaveTextContent(mode === 'live' ? 'remote revocation is unknown' : 'Demo only: no authenticated server session exists')
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(dialog).toHaveTextContent(mode === 'live' ? 'قد لا يكتمل إنهاء الجلسة تماماً' : 'Demo only: no authenticated server session exists')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'إلغاء' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(navigate).not.toHaveBeenCalled()
     if (client) expect(client.transport.mock.calls.every(([input]) => !String(input).includes('/logout'))).toBe(true)
@@ -69,7 +69,7 @@ describe('bounded profile closure width contracts (not visual acceptance)', () =
       expect(within(dialog).getByLabelText(label)).toHaveAttribute('type', 'password')
       expect(within(dialog).getByLabelText(label)).toHaveValue('')
     }
-    if (mode === 'live') expect(dialog).toHaveTextContent('signs out other devices, not this session')
+    if (mode === 'live') expect(dialog).toHaveTextContent('يُسجَّل خروجك من الأجهزة الأخرى، وتبقى مسجّلاً على هذا الجهاز')
   })
 
   it('restores summary display hierarchy and responsive spacing without replacing real profile content', () => {
@@ -127,7 +127,7 @@ describe('bounded profile closure width contracts (not visual acceptance)', () =
     fireEvent.click(screen.getByRole('button', { name: 'Notification Settings' }))
     expect(screen.getByRole('switch', { name: 'إشعارات الدفع والسحب' })).not.toBeChecked()
     fireEvent.click(screen.getByRole('switch', { name: 'إشعارات الدفع والسحب' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(screen.getByRole('button', { name: 'إلغاء' }))
     fireEvent.click(screen.getByRole('button', { name: 'Notification Settings' }))
     expect(screen.getByRole('switch', { name: 'إشعارات الدفع والسحب' })).not.toBeChecked()
   })

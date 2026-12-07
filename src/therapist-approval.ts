@@ -16,7 +16,7 @@ export function documentFileError(file: File | undefined): string | undefined {
   if (!file) return 'لم يُختر ملف للرفع.'
   if (!file.size) return 'الملف المختار فارغ.'
   if (file.size > 5 * 1024 * 1024) return 'حجم الملف يتجاوز الحد المسموح به (٥ ميغابايت).'
-  if (!documentFileTypes.split(',').includes(file.type)) return 'نوع الملف غير مدعوم. اختر ملف PDF أو JPG أو PNG.'
+  if (!documentFileTypes.split(',').includes(file.type)) return 'نوع الملف غير مدعوم. اختر ملف «بي دي إف» أو صورة.'
 }
 
 export function documentError(error: unknown, uploading = false): string {
@@ -30,10 +30,10 @@ export function documentError(error: unknown, uploading = false): string {
       case 413:
         return 'حجم الملف يتجاوز الحد المسموح به (٥ ميغابايت).'
       case 415:
-        return 'نوع الملف غير مدعوم. اختر ملف PDF أو JPG أو PNG.'
+        return 'نوع الملف غير مدعوم. اختر ملف «بي دي إف» أو صورة.'
       case 422:
         return uploading
-          ? 'رفض الخادم بيانات رفع الملف.'
+          ? 'تعذّر قبول الملف. تحقق منه وحاول مرة أخرى.'
           : 'يرجى التحقق من البيانات المدخلة والمحاولة مرة أخرى.'
       case 429:
         return 'تم إرسال طلبات كثيرة. انتظر قليلًا قبل المحاولة مرة أخرى.'

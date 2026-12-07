@@ -2,10 +2,10 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { ApiClient, ApiError, apiErrorMessage, apiId, type ApiUser } from './api'
 import { useApiResource, useApiUser } from './api-hooks'
 import { useMutation } from './api-mutation'
-import { formatCalendarDate } from './display-date'
+import { formatCalendarDate, timezoneLabel } from './display-date'
 import { Workspace } from './Workspace'
 import { passwordPolicyMessage, validNewPassword } from './auth-policy'
-import { Modal } from './ui'
+import { Modal, PageHint } from './ui'
 import { FaqSummary, RemainingIcon, SettingRow, type RemainingIconName } from './RemainingUI'
 import { approvalLabel } from './therapist-approval'
 import { optionName, useTherapistOptions } from './therapist-options'
@@ -27,6 +27,15 @@ type Period = { id: string; start_date: string; end_date: string; reason: string
 type PeriodBody = { start_date: string; end_date: string | null; reason: string | null }
 const days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const
 type Day = (typeof days)[number]
+const dayNames: Record<Day, string> = {
+  monday: 'الاثنين',
+  tuesday: 'الثلاثاء',
+  wednesday: 'الأربعاء',
+  thursday: 'الخميس',
+  friday: 'الجمعة',
+  saturday: 'السبت',
+  sunday: 'الأحد',
+}
 const titles = {
   edit: 'تعديل الملف الشخصي',
   withdrawProfile: 'سحب تعديلات الملف المهني',
@@ -46,7 +55,7 @@ const fieldLabels: Record<string, string> = {
   password_confirmation: 'تأكيد كلمة المرور',
   start_date: 'تاريخ البدء',
   end_date: 'تاريخ الانتهاء',
-  reason: 'Reason',
+  reason: 'السبب',
   therapist: 'ملف المعالج',
 }
 
@@ -71,7 +80,7 @@ function Failure({ error }: { error: unknown }) {
           : ''}
       </p>
       {labels.map((label) => (
-        <p key={label}>{label}: Please check this field.</p>
+        <p key={label}>{label}: تحقق من هذا الحقل.</p>
       ))}
     </div>
   )
@@ -89,10 +98,10 @@ function Actions({
   return (
     <footer className="remaining-form-actions">
       <button type="button" className="remaining-cancel" onClick={close}>
-        Cancel
+        إلغاء
       </button>
       <button type="submit" className="remaining-primary" disabled={pending}>
-        {pending ? 'Saving…' : label}
+        {pending ? 'جارٍ الحفظ…' : label}
       </button>
     </footer>
   )
@@ -102,7 +111,7 @@ export function LiveProfile({ api, ...props }: Props) {
   return api ? (
     <ProfileBoundary api={api} {...props} />
   ) : (
-    <p role="alert">يلزم جلسة API مباشرة.</p>
+    <p role="alert">سجّل الدخول لعرض الملف الشخصي.</p>
   )
 }
 function ProfileBoundary({ api, ...props }: Omit<Props, 'api'> & { api: ApiClient }) {
@@ -161,11 +170,11 @@ function ProfileActor({
   const name = published?.full_name || identity.data?.user.name || user.name
   const settings = page === 'settings'
   return (
-    <Workspace title={settings ? 'إعدادات الملف المهني' : 'Profile'} active="Profile" navigate={navigate} api={api}>
+    <Workspace title={settings ? 'إعدادات الملف المهني' : 'الملف الشخصي'} active="Profile" navigate={navigate} api={api}>
       <div className={`profile-layout profile-${page}`} lang={settings ? 'ar' : undefined} dir={settings ? 'rtl' : undefined}>
         <aside className="profile-summary" aria-label={settings ? 'نبذة عن الملف المهني' : 'نظرة الملف'}>
           <div className="profile-identity">
-            <span className="profile-avatar profile-avatar-initials" aria-label="Profile initials">
+            <span className="profile-avatar profile-avatar-initials" aria-label="الأحرف الأولى من الاسم">
               {name
                 .split(/\s+/)
                 .map((part) => part[0])
@@ -186,8 +195,17 @@ function ProfileActor({
           >
             {titles.edit}
           </button>
+          {(!published || !canEditProfile) && (
+            <p className="disabled-reason">
+              {profile.loading || identity.loading
+                ? 'يعمل زر التعديل بعد اكتمال تحميل الملف المهني.'
+                : !published
+                  ? 'زر التعديل متوقف لأن بيانات ملفك المهني غير متاحة الآن. أعد تحميل الملف ثم حاول.'
+                  : 'تعديل الملف متاح بعد اعتماد حسابك من إدارة المنصة.'}
+            </p>
+          )}
           <div className="profile-description">
-            <h3>{settings ? 'التخصص' : 'Description'}</h3>
+            <h3>التخصص</h3>
             <p>{published?.specialty ? optionName(options.specialties, published.specialty) :
               settings ? 'بيانات الملف المهني غير متاحة الآن.' : 'الملف المهني غير متاح.'}</p>
           </div>
@@ -195,7 +213,7 @@ function ProfileActor({
             <div className="profile-counts">
               <div>
                 <strong>{dashboard.data.clients_count}</strong>
-                <span>{settings ? 'العملاء' : 'Clients'}</span>
+                <span>العملاء</span>
               </div>
               <div>
                 <strong>{dashboard.data.stats.completed}</strong>
@@ -216,7 +234,7 @@ function ProfileActor({
                 <RemainingIcon name={`${tab}${page === tab ? 'Active' : 'Idle'}`} />
                 {settings
                   ? { profile: 'الملف المهني', settings: 'الإعدادات', help: 'المساعدة' }[tab]
-                  : { profile: 'Profile', settings: 'Settings', help: 'Help' }[tab]}
+                  : { profile: 'الملف الشخصي', settings: 'الإعدادات', help: 'المساعدة' }[tab]}
               </button>
             ))}
           </nav>
@@ -261,8 +279,8 @@ function ProfileActor({
           )}
           {identity.data && !validIdentity && (
             <p role="alert">
-              An active, phone-verified therapist account is required. Professional profile access
-              is unavailable.
+              يتطلب عرض الملف المهني حساب معالج مفعّلاً وموثّق رقم الجوال. الملف المهني غير متاح
+              لهذا الحساب حالياً.
             </p>
           )}
           {page === 'profile' && (
@@ -318,7 +336,7 @@ function ProfileActor({
                       value={review?.account.whatsapp_number ?? user.whatsapp_number}
                       arabic
                     />
-                    <Info icon="clock" label="المنطقة الزمنية للجدولة" value={timezone} />
+                    <Info icon="clock" label="المنطقة الزمنية للجدولة" value={timezone ? timezoneLabel(timezone) : undefined} />
                   </div>
                 </section>
               </div>
@@ -331,7 +349,7 @@ function ProfileActor({
                 <SettingRow
                   icon="clock"
                   title="إدارة أوقات العمل"
-                  detail={timezone ? `أوقات العمل الأسبوعية (${timezone})` : 'أوقات العمل الأسبوعية'}
+                  detail={timezone ? `أوقات العمل الأسبوعية (${timezoneLabel(timezone)})` : 'أوقات العمل الأسبوعية'}
                   onClick={() => setDialog('hours')}
                 />
                 <SettingRow
@@ -368,27 +386,29 @@ function ProfileActor({
                 <div>
                   <h3>توفر الدعم</h3>
                   <p>
-                    Therapist support requests, live chat and callbacks are not supported by the
-                    current API. Contact your platform management through your established support
-                    channel.
+                    طلبات الدعم والمحادثة المباشرة مع الدعم غير متاحة من لوحة المعالج حالياً. تواصل
+                    مع إدارة المنصة عبر قناة التواصل المعتمدة بينكم.
                   </p>
                   <button className="remaining-cancel" disabled>
-                    Request a callback (unavailable)
+                    طلب اتصال من الدعم
                   </button>
+                  <p className="disabled-reason">
+                    طلب الاتصال غير متاح حالياً من لوحة المعالج؛ تواصل مع إدارة المنصة مباشرة.
+                  </p>
                 </div>
               </section>
               <section className="help-links">
-                <h3>Support &amp; Help</h3>
+                <h3>الدعم والمساعدة</h3>
                 <SettingRow
                   icon="faq"
-                  title="FAQs"
+                  title="الأسئلة الشائعة"
                   detail="إجابات منشورة من المنصة"
                   onClick={() => setDialog('faq')}
                 />
                 <SettingRow
                   icon="mail"
-                  title="Contact support"
-                  detail="إرسال طلب المعالج غير متاح"
+                  title="التواصل مع الدعم"
+                  detail="إرسال طلب دعم غير متاح حالياً"
                   onClick={() => setDialog('contact')}
                 />
               </section>
@@ -477,7 +497,7 @@ function ProfileActor({
                 saved={(value) => {
                   if (dashboard.data) dashboard.replace({ ...dashboard.data, therapist: value })
                   close()
-                  setNotice('حُدّثت ساعات العمل على الخادم. المواعيد الحالية لم تُلغَ.')
+                  setNotice('تم تحديث ساعات العمل. المواعيد الحالية لم تُلغَ.')
                 }}
               />
             ) : (
@@ -510,8 +530,8 @@ function ProfileActor({
           {dialog === 'preferences' && (
             <>
               <p>
-                Notification preferences cannot be read or saved by the current API. Inbox read
-                state is separate from notification delivery preferences.
+                تفضيلات الإشعارات غير متاحة حالياً، لذلك الخيارات وزر الحفظ أدناه متوقفة. ستصلك كل
+                الإشعارات كالمعتاد إلى أن تتوفر هذه الميزة.
               </p>
               <fieldset disabled className="preferences-list">
                 {[
@@ -528,22 +548,21 @@ function ProfileActor({
                 ))}
               </fieldset>
               <button className="remaining-primary" disabled>
-                Save Preferences (unavailable)
+                حفظ التفضيلات
               </button>
             </>
           )}
           {dialog === 'contact' && (
             <>
               <p>
-                Therapist support submission is unavailable. Patient requester routes and staff
-                support-management routes are not therapist capabilities. Contact platform
-                management through your established channel; no ticket, email or call has been sent.
+                إرسال طلب دعم غير متاح حالياً من لوحة المعالج، لذلك الحقول وزر الإرسال أدناه متوقفة.
+                تواصل مع إدارة المنصة عبر قناة التواصل المعتمدة بينكم. لم يُرسل أي طلب أو رسالة.
               </p>
               <fieldset disabled className="live-contact-fields">
-                <Field label="Subject">
+                <Field label="الموضوع">
                   <input placeholder="الموضوع (غير متاح)" />
                 </Field>
-                <Field label="Message">
+                <Field label="الرسالة">
                   <textarea placeholder="الرسالة (غير متاح)" />
                 </Field>
               </fieldset>
@@ -618,7 +637,7 @@ function Unavailable({ close, message }: { close: () => void; message: string })
         {message}
       </p>
       <button className="remaining-cancel" onClick={close}>
-        Close
+        إغلاق
       </button>
     </>
   )
@@ -683,7 +702,7 @@ function WorkingHours({
         )
       ) {
         setValidation(
-          `Enter complete, non-overlapping start/end times for ${day}; end must be after start. Overnight hours are not supported.`,
+          `أدخل أوقات بدء وانتهاء كاملة وغير متداخلة ليوم ${dayNames[day]}، على أن يكون الانتهاء بعد البدء. لا يمكن أن تمتد الفترة إلى ما بعد منتصف الليل.`,
         )
         return
       }
@@ -705,20 +724,20 @@ function WorkingHours({
   return (
     <form onSubmit={submit}>
       <p>
-        All times are wall-clock hours in {timezone}, not your browser timezone. Saving replaces the
-        entire weekly schedule. Days with no windows are off.
+        كل الأوقات حسب {timezoneLabel(timezone)}، وليس حسب توقيت جهازك. الحفظ يستبدل الجدول
+        الأسبوعي كاملاً. اليوم الذي لا فترات فيه يُعد يوم عطلة.
       </p>
       <p className="remaining-muted">
-        Updates change future bookability; existing appointments are not cancelled or rescheduled.
+        التغييرات تؤثر في الحجوزات القادمة فقط؛ المواعيد الحالية لا تُلغى ولا يُعاد جدولتها.
       </p>
       <fieldset disabled={mutation.pending} className="hours-list live-hours-list">
         {days.map((day) => (
           <section className="live-hours-day" key={day}>
-            <h3>{day[0].toUpperCase() + day.slice(1)}</h3>
-            {!draft[day].length && <p>Off</p>}
+            <h3>{dayNames[day]}</h3>
+            {!draft[day].length && <p>عطلة</p>}
             {draft[day].map((window, index) => (
               <div className="live-hours-window" key={index}>
-                <Field label={`${day} start ${index + 1}`}>
+                <Field label={`بداية الفترة ${index + 1} يوم ${dayNames[day]}`}>
                   <input
                     type="time"
                     required
@@ -726,7 +745,7 @@ function WorkingHours({
                     onChange={(event) => update(day, index, { from: event.target.value })}
                   />
                 </Field>
-                <Field label={`${day} end ${index + 1}`}>
+                <Field label={`نهاية الفترة ${index + 1} يوم ${dayNames[day]}`}>
                   <input
                     type="time"
                     required
@@ -737,12 +756,12 @@ function WorkingHours({
                 <button
                   className="remaining-cancel"
                   type="button"
-                  aria-label={`Remove ${day} window ${index + 1}`}
+                  aria-label={`حذف الفترة ${index + 1} يوم ${dayNames[day]}`}
                   onClick={() =>
                     setDraft({ ...draft, [day]: draft[day].filter((_, item) => item !== index) })
                   }
                 >
-                  Remove window
+                  حذف الفترة
                 </button>
               </div>
             ))}
@@ -751,7 +770,7 @@ function WorkingHours({
               className="remaining-cancel"
               onClick={() => setDraft({ ...draft, [day]: [...draft[day], { from: '', to: '' }] })}
             >
-              Add {day} window
+              إضافة فترة ليوم {dayNames[day]}
             </button>
           </section>
         ))}
@@ -846,7 +865,7 @@ function BlockedPeriods({
         keys.delete(signature)
         setLocked(false)
         setDraft({ start_date: '', end_date: '', reason: '' })
-        setNotice('أُضيفت فترة الحظر على الخادم.')
+        setNotice('تمت إضافة فترة الإجازة.')
         periods.reload()
       },
       (error) => {
@@ -878,11 +897,11 @@ function BlockedPeriods({
         if (matching) {
           setDraft({ start_date: '', end_date: '', reason: '' })
           setNotice(
-            'توجد فترة حظر مطابقة على الخادم. راجع القائمة قبل إرسال أخرى.',
+            'الفترة التي أرسلتها محفوظة بالفعل. راجع القائمة قبل إضافة فترة أخرى.',
           )
         } else
           setNotice(
-            'حُدّثت قائمة الخادم. إعادة الإرسال المتطابقة تحتفظ بمفتاح عدم التكرار نفسه.',
+            'تم تحديث القائمة ولم تُحفظ الفترة السابقة. يمكنك إرسالها من جديد دون خوف من التكرار.',
           )
         periods.reload()
       },
@@ -892,7 +911,7 @@ function BlockedPeriods({
     void mutation.run(
       (signal) => api.request(`/therapists/me/blocked-periods/${apiId(id)}`, 'DELETE', { signal }),
       () => {
-        setNotice('أُزيلت فترة الحظر على الخادم.')
+        setNotice('تمت إزالة فترة الإجازة.')
         periods.reload()
       },
     )
@@ -901,11 +920,11 @@ function BlockedPeriods({
   return (
     <div>
       <p>
-        Whole-day inclusive blocks in {timezone || 'منطقتك الزمنية على الخادم'}. Overlapping blocks or
-        pending/confirmed appointments may prevent a new block. Existing appointments must be
-        cancelled or rescheduled first.
+        الإجازة تشمل أياماً كاملة حسب {timezone ? timezoneLabel(timezone) : 'منطقتك الزمنية'}. قد
+        يتعذّر إضافة إجازة تتداخل مع إجازة أخرى أو مع مواعيد مؤكدة أو بانتظار التأكيد؛ يجب إلغاء
+        تلك المواعيد أو إعادة جدولتها أولاً.
       </p>
-      {periods.loading && <p role="status">جارٍ تحميل فترات الحظر…</p>}
+      {periods.loading && <p role="status">جارٍ تحميل الإجازات…</p>}
       <Failure error={periods.error} />
       <button
         type="button"
@@ -913,10 +932,10 @@ function BlockedPeriods({
         disabled={busy}
         onClick={locked ? reconcile : periods.reload}
       >
-        Refresh blocked periods
+        تحديث قائمة الإجازات
       </button>
       {!periods.loading && !periods.error && periods.data?.data.length === 0 && (
-        <p>لا توجد فترات حظر.</p>
+        <p>لا توجد إجازات مسجّلة.</p>
       )}
       <div className="holiday-list">
         {periods.data?.data.map((period) => (
@@ -929,7 +948,7 @@ function BlockedPeriods({
             <button
               className="icon-button holiday-remove"
               disabled={busy || locked}
-              aria-label={`Remove blocked period ${formatCalendarDate(period.start_date)}`.trimEnd()}
+              aria-label={`حذف الإجازة ${formatCalendarDate(period.start_date)}`.trimEnd()}
               onClick={() => remove(period.id)}
             >
               <RemainingIcon name="close" />
@@ -939,14 +958,14 @@ function BlockedPeriods({
       </div>
       {locked && (
         <p role="alert">
-          The previous result is uncertain or conflicted. Refresh the server list before editing or
-          retry this identical submission with its original key.
+          لم تتأكد نتيجة الإرسال السابق، لذلك الحقول وأزرار الحذف متوقفة. اضغط «تحديث قائمة
+          الإجازات» للتحقق قبل التعديل، أو اضغط «إعادة الإرسال نفسه» لإرسال الفترة نفسها مجدداً.
         </p>
       )}
       <form onSubmit={submit}>
         <fieldset disabled={busy || locked || !!periods.error || periods.loading || !today}>
           <div className="remaining-field-grid">
-            <Field label="Start date">
+            <Field label="تاريخ البدء">
               <input
                 type="date"
                 required
@@ -979,10 +998,19 @@ function BlockedPeriods({
         )}
         <Failure error={mutation.error || reconciliation.error} />
         {notice && <p role="status">{notice}</p>}
+        {!busy && (!!periods.error || periods.loading || !today) && (
+          <p className="disabled-reason">
+            {periods.loading
+              ? 'تعمل الحقول وزر الإضافة بعد اكتمال تحميل قائمة الإجازات.'
+              : periods.error
+                ? 'الحقول وزر الإضافة متوقفة لتعذّر تحميل قائمة الإجازات. اضغط «تحديث قائمة الإجازات».'
+                : 'الحقول وزر الإضافة متوقفة لأن منطقتك الزمنية غير معروفة. تواصل مع إدارة المنصة لضبطها.'}
+          </p>
+        )}
         <Actions
           pending={busy || !!periods.error || periods.loading || !today}
           close={close}
-          label={locked ? 'إعادة الإرسال نفسه' : 'إضافة فترة حظر'}
+          label={locked ? 'إعادة الإرسال نفسه' : 'إضافة إجازة'}
         />
       </form>
     </div>
@@ -1037,7 +1065,7 @@ function ChangePassword({
   }
   return (
     <form onSubmit={submit}>
-      <p>A successful change signs out other devices, not this session.</p>
+      <p>عند نجاح التغيير يُسجَّل خروجك من الأجهزة الأخرى، وتبقى مسجّلاً على هذا الجهاز.</p>
       <fieldset disabled={mutation.pending}>
         {(
           [
@@ -1104,14 +1132,14 @@ function Logout({
   // Stage the explanation before local clearing can unmount this dialog.
   return (
     <>
-      <p>تسجيل الخروج من هذا الجهاز وإلغاء جلسته على الخادم؟</p>
+      <p>هل تريد تسجيل الخروج من هذا الجهاز؟</p>
       <p role={started ? 'status' : undefined}>
-        If the server cannot confirm revocation, you will still be signed out locally, but remote
-        revocation is unknown and the session may remain active on the server.
+        إذا انقطع الاتصال أثناء تسجيل الخروج فسيُسجَّل خروجك من هذا الجهاز على أي حال، لكن قد
+        لا يكتمل إنهاء الجلسة تماماً؛ عندها يُفضَّل تغيير كلمة المرور.
       </p>
       <footer className="remaining-form-actions">
         <button className="remaining-cancel" disabled={pending} onClick={close}>
-          Cancel
+          إلغاء
         </button>
         <button
           className="remaining-danger"
@@ -1169,10 +1197,10 @@ function Faqs({ api }: { api: ApiClient }) {
       <Failure error={error} />
       {!!error && (
         <button className="remaining-cancel" onClick={() => setRevision((value) => value + 1)}>
-          Retry FAQs
+          إعادة تحميل الأسئلة الشائعة
         </button>
       )}
-      {state?.data.length === 0 && !error && <p>No published FAQs.</p>}
+      {state?.data.length === 0 && !error && <p>لا توجد أسئلة شائعة منشورة.</p>}
       {state?.data.map((faq, index) => (
         <details key={faq.id} open={index === 0}>
           <FaqSummary>{faq.question}</FaqSummary>
@@ -1186,20 +1214,21 @@ function Faqs({ api }: { api: ApiClient }) {
             disabled={loading || page <= 1}
             onClick={() => setPage(page - 1)}
           >
-            Previous FAQs
+            السابق
           </button>
           <span>
-            Page {state.pagination.current_page} of {state.pagination.last_page}
+            صفحة {state.pagination.current_page} من {state.pagination.last_page}
           </span>
           <button
             className="remaining-cancel"
             disabled={loading || page >= state.pagination.last_page}
             onClick={() => setPage(page + 1)}
           >
-            Next FAQs
+            التالي
           </button>
         </footer>
       )}
+      {state && <PageHint page={page} last={state.pagination.last_page} />}
     </div>
   )
 }
