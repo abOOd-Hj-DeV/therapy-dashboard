@@ -528,7 +528,7 @@ describe('live therapist sessions and clinical records', () => {
     render(<SessionDetails api={state.api} navigate={vi.fn()} />)
     await screen.findByText('السجل الإكلينيكي غير متاح')
     expect(screen.getByText('Historical shared report', { selector: 'p' })).toBeVisible()
-    expect(screen.queryByRole('button', { name: 'Edit recommendation' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'تعديل التوصية' })).not.toBeInTheDocument()
     expect(state.calls.some((call) => call.path.endsWith('/recommendation'))).toBe(false)
     expect(state.writes()).toHaveLength(0)
   })
@@ -542,9 +542,9 @@ describe('live therapist sessions and clinical records', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Confirm session' }))
     await waitFor(() => expect(state.writes()[0]?.path).toBe(`/sessions/${sessionId}/confirm`))
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Complete session' })).toBeDisabled(),
+      expect(screen.getByRole('button', { name: 'إنهاء الجلسة' })).toBeDisabled(),
     )
-    expect(screen.getByText(/بانتظار تأكيد الحضور من المريض\/الطاقم\. لا يستطيع المعالج تسجيل الحضور\./)).toBeInTheDocument()
+    expect(screen.getByText(/بانتظار أن يؤكد المريض حضوره/)).toBeInTheDocument()
     expectNoPatientActions(state.calls)
   })
 
@@ -563,7 +563,7 @@ describe('live therapist sessions and clinical records', () => {
     expect(dialog).toHaveTextContent('يُلغي الجلسة أيضاً')
     expect(dialog).toHaveTextContent('لا يبقي الموعد')
     expect(state.writes()).toHaveLength(0)
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Confirm change' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'تأكيد' }))
     await waitFor(() =>
       expect(state.writes()[0]).toMatchObject({
         path: `/sessions/${sessionId}/cancel/decide`,
@@ -581,11 +581,11 @@ describe('live therapist sessions and clinical records', () => {
     })
     render(<SessionDetails api={state.api} navigate={vi.fn()} />)
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Reject reschedule' })).toBeEnabled(),
+      expect(screen.getByRole('button', { name: 'رفض إعادة الجدولة' })).toBeEnabled(),
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Reject reschedule' }))
+    await userEvent.click(screen.getByRole('button', { name: 'رفض إعادة الجدولة' }))
     await userEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm change' }),
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'تأكيد' }),
     )
     await waitFor(() =>
       expect(state.writes()[0]).toMatchObject({
@@ -609,8 +609,8 @@ describe('live therapist sessions and clinical records', () => {
       })
       render(<SessionDetails api={state.api} navigate={vi.fn()} />)
       await act(async () => { await vi.advanceTimersByTimeAsync(0) })
-      const report = screen.getByLabelText('Patient-visible session report')
-      const complete = screen.getByRole('button', { name: 'Complete session' })
+      const report = screen.getByLabelText('تقرير الجلسة (يراه المريض)')
+      const complete = screen.getByRole('button', { name: 'إنهاء الجلسة' })
       expect(report).toHaveValue(saved)
       expect(complete).toBeDisabled()
       await act(async () => { await vi.advanceTimersByTimeAsync(5_100) })
@@ -632,7 +632,7 @@ describe('live therapist sessions and clinical records', () => {
     const state = await harness()
     render(<SessionDetails api={state.api} navigate={vi.fn()} />)
     await userEvent.type(
-      await screen.findByLabelText('Patient-visible session report'),
+      await screen.findByLabelText('تقرير الجلسة (يراه المريض)'),
       'A patient-visible clinical report',
     )
     await waitFor(() =>
@@ -641,7 +641,7 @@ describe('live therapist sessions and clinical records', () => {
     await userEvent.click(screen.getByRole('button', { name: 'إرسال التقرير وإنهاء الجلسة' }))
     expect(screen.getByRole('dialog')).toHaveTextContent('وإنهاء الجلسة')
     await userEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm change' }),
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'تأكيد' }),
     )
     await waitFor(() =>
       expect(state.writes()[0]).toMatchObject({
@@ -656,16 +656,16 @@ describe('live therapist sessions and clinical records', () => {
     const state = await harness({ session: { status: 'completed', is_initial: true } })
     render(<SessionDetails api={state.api} navigate={vi.fn()} />)
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Create recommendation' })).toBeEnabled(),
+      expect(screen.getByRole('button', { name: 'إنشاء توصية' })).toBeEnabled(),
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Create recommendation' }))
-    const tag = await screen.findByLabelText('Diagnosis tag')
+    await userEvent.click(screen.getByRole('button', { name: 'إنشاء توصية' }))
+    const tag = await screen.findByLabelText('الوسم العلاجي للتشخيص')
     await waitFor(() =>
       expect(within(tag).getByRole('option', { name: 'اكتئاب (depression)' })).toBeInTheDocument(),
     )
     await userEvent.selectOptions(tag, depressionCategoryId)
-    fireEvent.change(screen.getByLabelText('Severity text'), { target: { value: 'moderate' } })
-    fireEvent.change(screen.getByLabelText('Diagnosis note'), {
+    fireEvent.change(screen.getByLabelText('شدة الحالة'), { target: { value: 'moderate' } })
+    fireEvent.change(screen.getByLabelText('ملاحظة التشخيص'), {
       target: { value: 'Initial clinical formulation' },
     })
     const packageSelect = screen.getByLabelText('Package')
@@ -685,10 +685,10 @@ describe('live therapist sessions and clinical records', () => {
       within(packageSelect).queryByRole('option', { name: /Addiction package/ }),
     ).not.toBeInTheDocument()
     await userEvent.selectOptions(packageSelect, contentId)
-    fireEvent.change(screen.getByLabelText('Recommendation note'), {
+    fireEvent.change(screen.getByLabelText('ملاحظة التوصية'), {
       target: { value: 'Start the depression program' },
     })
-    await userEvent.click(screen.getByRole('button', { name: 'Save recommendation' }))
+    await userEvent.click(screen.getByRole('button', { name: 'حفظ التوصية' }))
     await waitFor(() =>
       expect(state.writes()[0]).toMatchObject({
         path: `/sessions/${sessionId}/recommendation`,
@@ -731,10 +731,10 @@ describe('live therapist sessions and clinical records', () => {
     })
     render(<SessionDetails api={state.api} navigate={vi.fn()} />)
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Create recommendation' })).toBeEnabled(),
+      expect(screen.getByRole('button', { name: 'إنشاء توصية' })).toBeEnabled(),
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Create recommendation' }))
-    expect(screen.queryByLabelText('Diagnosis tag')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'إنشاء توصية' }))
+    expect(screen.queryByLabelText('الوسم العلاجي للتشخيص')).not.toBeInTheDocument()
     const packageSelect = screen.getByLabelText('Package')
     await waitFor(() =>
       expect(
@@ -769,10 +769,10 @@ describe('live therapist sessions and clinical records', () => {
     })
     render(<SessionDetails api={state.api} navigate={vi.fn()} />)
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Create recommendation' })).toBeEnabled(),
+      expect(screen.getByRole('button', { name: 'إنشاء توصية' })).toBeEnabled(),
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Create recommendation' }))
-    const tag = await screen.findByLabelText('Diagnosis tag')
+    await userEvent.click(screen.getByRole('button', { name: 'إنشاء توصية' }))
+    const tag = await screen.findByLabelText('الوسم العلاجي للتشخيص')
     await waitFor(() =>
       expect(within(tag).getByRole('option', { name: 'اكتئاب (depression)' })).toBeInTheDocument(),
     )
@@ -784,7 +784,7 @@ describe('live therapist sessions and clinical records', () => {
       ).toBeInTheDocument(),
     )
     await userEvent.selectOptions(packageSelect, contentId)
-    await userEvent.click(screen.getByRole('button', { name: 'Save recommendation' }))
+    await userEvent.click(screen.getByRole('button', { name: 'حفظ التوصية' }))
     await screen.findByText(/Check: package_id/)
     expect(screen.getByLabelText('Package')).toBeInTheDocument()
     expect(screen.queryByText('حُفظت توصية البرنامج والباقة على الخادم.')).not.toBeInTheDocument()
@@ -915,7 +915,7 @@ describe('live therapist sessions and clinical records', () => {
     await waitFor(() =>
       expect(screen.getAllByText('هذا الإجراء غير مسموح لحسابك.').length).toBeGreaterThan(0),
     )
-    expect(screen.queryByRole('button', { name: 'Create recommendation' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'إنشاء توصية' })).not.toBeInTheDocument()
     expect(state.calls.some((call) => call.path.startsWith('/therapists/package-options'))).toBe(false)
   })
 
@@ -1073,7 +1073,7 @@ describe('live therapist sessions and clinical records', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Cancel session' }))
     expect(screen.getByRole('dialog')).toHaveTextContent('يبقى السجل محفوظاً')
     await userEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm change' }),
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'تأكيد' }),
     )
     await waitFor(() =>
       expect(state.writes()[1]).toMatchObject({
@@ -1089,12 +1089,12 @@ describe('live therapist sessions and clinical records', () => {
     const state = await harness()
     render(<SessionDetails api={state.api} navigate={vi.fn()} />)
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Complete session' })).toBeEnabled(),
+      expect(screen.getByRole('button', { name: 'إنهاء الجلسة' })).toBeEnabled(),
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Complete session' }))
+    await userEvent.click(screen.getByRole('button', { name: 'إنهاء الجلسة' }))
     expect(screen.getByRole('dialog')).toHaveTextContent('التقرير مرئي للمريض')
     await userEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm change' }),
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'تأكيد' }),
     )
     await waitFor(() =>
       expect(state.writes()[0]).toMatchObject({
@@ -1221,7 +1221,7 @@ describe('canonical timing and safe meeting controls', () => {
     const state = await harness({ session: { status: 'missed' } })
     render(<SessionDetails api={state.api} navigate={vi.fn()} />)
     expect(await screen.findByText('لم تنعقد')).toBeInTheDocument()
-    for (const name of [/Confirm session/, /Complete session/, /Reschedule/, /Cancel/])
+    for (const name of [/Confirm session/, /إنهاء الجلسة/, /Reschedule/, /Cancel/])
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Join meeting unavailable' })).toBeDisabled()
     expect(state.writes()).toHaveLength(0)
@@ -1430,7 +1430,7 @@ describe('patient activity surfaced to the therapist', () => {
     expect(packages).toHaveValue('')
     await userEvent.selectOptions(packages, alternativePackageId)
     issued = true
-    await userEvent.click(screen.getByRole('button', { name: 'Save recommendation' }))
+    await userEvent.click(screen.getByRole('button', { name: 'حفظ التوصية' }))
     await waitFor(() =>
       expect(state.writes()).toEqual([
         expect.objectContaining({
