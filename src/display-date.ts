@@ -50,7 +50,9 @@ export function timezoneLabel(timeZone: string | null | undefined) {
   try {
     const name = new Intl.DateTimeFormat('ar-SY-u-nu-latn', { timeZone, timeZoneName: 'long' })
       .formatToParts(0)
-      .find((part) => part.type === 'timeZoneName')?.value
+      .find((part) => part.type === 'timeZoneName')
+      // Some zones have no season-neutral name; the label must not claim winter or summer time.
+      ?.value.replace(/ (الرسمي|الصيفي)/, '')
     return name && !/[A-Za-z]/.test(name) ? name : 'التوقيت المحلي'
   } catch {
     return 'التوقيت المحلي'

@@ -1232,7 +1232,7 @@ describe('canonical timing and safe meeting controls', () => {
       starts_at: 'unavailable',
       local: { date: '2026-01-02', time: '00:15:00', timezone: 'Asia/Riyadh' },
     }
-    expect(careDate(value, 'America/Los_Angeles')).toBe('02\u200f/01\u200f/2026، 00:15 · التوقيت العربي الرسمي')
+    expect(careDate(value, 'America/Los_Angeles')).toBe('02\u200f/01\u200f/2026، 00:15 · التوقيت العربي')
     expect(careDate({ ...value, local: null, session_date: null }, 'America/Los_Angeles')).toBe('الموعد غير متاح')
   })
   it('accepts only confirmed HTTPS links with the correct medium host and no URL credentials', () => {
