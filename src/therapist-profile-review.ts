@@ -80,7 +80,7 @@ export function profileReviewError(error: unknown): string {
     if (error.status === 422) return 'يرجى مراجعة الحقول المشار إليها والمحاولة مرة أخرى.'
     if (error.status === 429) return 'تم إرسال طلبات كثيرة. انتظر قليلًا قبل المحاولة مرة أخرى.'
     if (error.status === 0 || error.status === 408)
-      return 'تعذّر الاتصال بالخادم. تحقّق من اتصالك بالإنترنت وحاول مرة أخرى.'
+      return 'تعذّر الاتصال. تحقّق من اتصالك بالإنترنت وحاول مرة أخرى.'
   }
   return 'تعذّر إكمال الطلب. حاول مرة أخرى.'
 }

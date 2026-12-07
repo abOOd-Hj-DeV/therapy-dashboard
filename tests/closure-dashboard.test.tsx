@@ -34,7 +34,7 @@ describe('dashboard final bounded source repairs', () => {
     for (const time of panel.querySelectorAll('time')) {
       expect(time.parentElement?.tagName).toBe('P')
     }
-    expect(panel.querySelector('footer .brand-wordmark')).toHaveAttribute('alt', 'Sakina')
+    expect(panel.querySelector('footer .brand-wordmark')).toHaveAttribute('alt', 'سكينة')
     expect(panel.querySelector('.demo-notification-3 .notification-system-avatar')).toBeInTheDocument()
     expect(css()).toMatch(/\.visual-demo-dashboard \.notifications-panel\s*\{\s*width: 434px;\s*top: 40px;\s*right: 38px;/)
     fireEvent.click(within(panel).getByRole('button', { name: 'Decline' }))

@@ -2,20 +2,10 @@ import { useEffect, useState } from 'react'
 import { ApiClient, apiId } from './api'
 import { useApiUser } from './api-hooks'
 import { Workspace } from './Workspace'
+import { timezoneLabel } from './display-date'
 import { LiveCareRecord } from './api-sessions-and-clinical-record'
-import {
-  CareAvatar,
-  CareStatus,
-  ResourceStatus,
-  careCategory,
-  careDate,
-  careInstant,
-  careMeetingUrl,
-  useCareOnline,
-  useCareResource,
-  type CareClient,
-  type CareSession,
-} from './api-sessions-and-clinical-support'
+import { CareAvatar, CareStatus, ResourceStatus, careCategory, careDate, careInstant, careMeetingUrl, useCareOnline, useCareResource, type CareClient, type CareSession } from './api-sessions-and-clinical-support'
+import { mediumLabel, paymentStatusLabel } from './arabic-labels'
 
 type Props = { api: ApiClient; navigate: (path: string) => void }
 type DashboardData = {
@@ -75,7 +65,7 @@ function LiveCareOverview({ api, navigate, dashboard }: Props & { dashboard: boo
   const clientById = new Map(clients.data?.map((client) => [client.id, client]))
   const items = sessions.data ?? []
   const nameFor = (session: CareSession) =>
-    clientById.get(session.patient_id)?.full_name || 'هوية العميل غير متاحة'
+    clientById.get(session.patient_id)?.full_name || 'اسم المريض غير متاح'
   const complete =
     !!sessions.data &&
     !!clients.data &&
@@ -110,14 +100,14 @@ function LiveCareOverview({ api, navigate, dashboard }: Props & { dashboard: boo
       </h2>
       {dashboard && (
         <button className="see-all" onClick={() => navigate('/sessions')}>
-          See all
+          عرض الكل
         </button>
       )}
     </header>
   )
   return (
     <Workspace
-      title={dashboard ? 'Dashboard' : 'Sessions'}
+      title={dashboard ? 'لوحة التحكم' : 'الجلسات'}
       active={dashboard ? 'Dashboard' : 'Sessions'}
       api={api}
       navigate={navigate}
@@ -125,22 +115,22 @@ function LiveCareOverview({ api, navigate, dashboard }: Props & { dashboard: boo
     >
       {dashboard && (
         <>
-          <ResourceStatus resource={overview} label="dashboard" />
+          <ResourceStatus resource={overview} label="لوحة التحكم" />
           {overview.data && (
             <>
               <div className="hero-section">
-                <section className="dashboard-hero textured" aria-label="Today’s overview">
+                <section className="dashboard-hero textured" aria-label="ملخص اليوم">
                   <div className="hero-copy">
                     <div className="greeting">
                       <p>مرحباً بعودتك</p>
                       <h2>{overview.data.therapist.full_name}</h2>
                       <p>
-                        You have {overview.data.stats.today} pending or confirmed sessions today.
+                        لديك اليوم {overview.data.stats.today} من الجلسات المؤكدة أو التي تنتظر التأكيد.
                       </p>
                     </div>
                     <div className="hero-rating">
-                      <span>Rating: {overview.data.therapist.rating}</span>
-                      <span>{timezone}</span>
+                      <span>التقييم: {overview.data.therapist.rating}</span>
+                      <span>{timezoneLabel(timezone)}</span>
                     </div>
                   </div>
                   <div className="next-session">
@@ -152,12 +142,12 @@ function LiveCareOverview({ api, navigate, dashboard }: Props & { dashboard: boo
                           <div>
                             <h3>{nameFor(next)}</h3>
                             <p>
-                              {careDate(next, timezone)} · {next.medium}
+                              {careDate(next, timezone)} · {mediumLabel(next.medium)}
                             </p>
                           </div>
                         </div>
                         <button className="teal-button" onClick={() => open(next)}>
-                          View session
+                          عرض الجلسة
                         </button>
                         {nextLink && online && (
                           <a
@@ -167,7 +157,7 @@ function LiveCareOverview({ api, navigate, dashboard }: Props & { dashboard: boo
                             rel="noopener noreferrer"
                             referrerPolicy="no-referrer"
                           >
-                            Join meeting
+                            الانضمام إلى الجلسة
                           </a>
                         )}
                       </>
@@ -197,17 +187,17 @@ function LiveCareOverview({ api, navigate, dashboard }: Props & { dashboard: boo
                 ))}
               </section>
               <p className="section-caption">
-                Client capacity: {overview.data.clients_count} / {overview.data.clients_limit}.{' '}
+                عدد المرضى الحالي: {overview.data.clients_count} من أصل {overview.data.clients_limit}.{' '}
                 {overview.data.can_accept_clients
-                  ? 'يستطيع قبول عملاء.'
-                  : 'لا يستطيع قبول عملاء حالياً.'}
+                  ? 'يمكنك استقبال مرضى جدد.'
+                  : 'لا يمكنك استقبال مرضى جدد حالياً.'}
               </p>
             </>
           )}
         </>
       )}
-      <ResourceStatus resource={sessions} label="sessions" />
-      <ResourceStatus resource={clients} label="هويات العملاء" />
+      <ResourceStatus resource={sessions} label="الجلسات" />
+      <ResourceStatus resource={clients} label="أسماء المرضى" />
       {!dashboard && (
         <div className="sessions-toolbar">
           <div className="session-tabs" role="tablist" aria-label="مرشّحات الجلسات">
@@ -236,19 +226,20 @@ function LiveCareOverview({ api, navigate, dashboard }: Props & { dashboard: boo
               </button>
             ))}
           </div>
-          <button
-            className="teal-button"
-            disabled
-            title="يستطيع المرضى فقط حجز الجلسات عبر هذا API."
-          >
-            Schedule New
-          </button>
+          <div className="disabled-control">
+            <button className="teal-button" disabled>
+              حجز جلسة جديدة
+            </button>
+            <p className="disabled-reason">
+              الحجز غير متاح للمعالج: المريض هو من يحجز الجلسة من تطبيقه.
+            </p>
+          </div>
         </div>
       )}
       {!dashboard && (
         <p className="section-caption">
-          Therapists cannot book sessions or propose new reschedule times. Patients request these
-          changes. Filters and search cover all loaded pages in {timezone}.
+          لا يستطيع المعالج حجز جلسة أو اقتراح موعد بديل؛ المريض هو من يطلب ذلك من تطبيقه.
+          المواعيد معروضة حسب {timezoneLabel(timezone)}.
         </p>
       )}
       {complete && (
@@ -263,8 +254,8 @@ function LiveCareOverview({ api, navigate, dashboard }: Props & { dashboard: boo
               <thead>
                 <tr>
                   <th>اسم المريض</th>
-                  <th>Date</th>
-                  <th>Status</th>
+                  <th>الموعد</th>
+                  <th>الحالة</th>
                 </tr>
               </thead>
               <tbody>
@@ -276,8 +267,8 @@ function LiveCareOverview({ api, navigate, dashboard }: Props & { dashboard: boo
                         <span>
                           <span className="patient-name">{nameFor(session)}</span>
                           <small>
-                            {session.is_initial ? 'جلسة أولية' : 'جلسة'} · {session.medium}{' '}
-                            · Payment: {session.payment_status}
+                            {session.is_initial ? 'جلسة أولية' : 'جلسة'} · {mediumLabel(session.medium)}{' '}
+                            · الدفع: {paymentStatusLabel(session.payment_status)}
                           </small>
                         </span>
                       </button>
@@ -295,7 +286,7 @@ function LiveCareOverview({ api, navigate, dashboard }: Props & { dashboard: boo
                 ))}
               </tbody>
             </table>
-            {!filtered.length && <p className="empty-result">No sessions found.</p>}
+            {!filtered.length && <p className="empty-result">لا توجد جلسات مطابقة.</p>}
           </div>
         </section>
       )}

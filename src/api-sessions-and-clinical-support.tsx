@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { sessionStatusLabel } from './arabic-labels'
 import { ApiClient, ApiError, apiErrorMessage, safeExternalUrl } from './api'
 import { isCareMutationInFlight, trackCareMutation } from './api-resource-refresh'
-import { formatTimestamp, formatWallDateTime } from './display-date'
+import { formatTimestamp, formatWallDateTime, timezoneLabel } from './display-date'
 import './visual-sessions-clinical.css'
 
 export type CareSession = {
@@ -222,13 +223,13 @@ export function ResourceStatus({
 }) {
   return (
     <>
-      {resource.loading && <p role="status">Loading {label}…</p>}
+      {resource.loading && <p role="status">جارٍ تحميل {label}…</p>}
       {resource.error != null && (
         <div role="alert">
           <p>{apiErrorMessage(resource.error)}</p>
-          {resource.data != null && <p>Showing {label} from the last successful load.</p>}
+          {resource.data != null && <p>تُعرض الآن آخر نسخة محمّلة من {label}.</p>}
           <button className="soft-button" onClick={resource.reload}>
-            Retry {label}
+            إعادة تحميل {label}
           </button>
         </div>
       )}
@@ -315,41 +316,18 @@ export function useCareMutation(api: ApiClient, refresh: () => void) {
       if (!current()) return false
       retryIntent.current = null
       options.onSuccess?.()
-      setNotice(options.success ?? 'حُفظ على الخادم.')
+      setNotice(options.success ?? 'تم الحفظ.')
       refresh()
       return true
     } catch (failure) {
       if (!current()) return false
       // Use only fixed messages, never raw exception or validation field content.
       const fields = failure instanceof ApiError ? Object.keys(failure.fields) : []
-      const hints = fields.filter((field) =>
-        [
-          'body',
-          'session_id',
-          'status',
-          'attendance',
-          'payment_status',
-          'link',
-          'summary',
-          'note',
-          'title',
-          'content_type',
-          'url',
-          'patient_ids',
-          'module',
-          'session_date',
-          'session_time',
-          'subscription',
-          'diagnosis',
-          'diagnosis.therapeutic_category_id',
-          'diagnosis.severity_text',
-          'diagnosis.note',
-          'package_id',
-          'severity_text',
-        ].includes(field),
-      )
+      const hints = [...new Set(fields.flatMap((field) =>
+        Object.hasOwn(fieldLabels, field) ? [fieldLabels[field]] : [],
+      ))]
       if (!options.onFieldError?.(fields))
-        setError(`${apiErrorMessage(failure)}${hints.length ? ` Check: ${hints.join(', ')}.` : ''}`)
+        setError(`${apiErrorMessage(failure)}${hints.length ? ` راجع: ${hints.join('، ')}.` : ''}`)
       if (failure instanceof ApiError && failure.retryAfter)
         setRetryAt(Date.now() + failure.retryAfter * 1000)
       if (failure instanceof ApiError && [403, 404].includes(failure.status)) refresh()
@@ -376,6 +354,7 @@ export function useCareMutation(api: ApiClient, refresh: () => void) {
     notice,
     review,
     wait,
+    online,
     disabled: busy || !online || !!review || wait > 0,
     acknowledge: () => {
       setReview(null)
@@ -384,6 +363,30 @@ export function useCareMutation(api: ApiClient, refresh: () => void) {
   }
 }
 export type CareMutation = ReturnType<typeof useCareMutation>
+const fieldLabels: Record<string, string> = {
+  body: 'النص',
+  session_id: 'الجلسة',
+  status: 'الحالة',
+  attendance: 'الحضور',
+  payment_status: 'حالة الدفع',
+  link: 'رابط الجلسة',
+  summary: 'الملخص',
+  note: 'الملاحظة',
+  title: 'العنوان',
+  content_type: 'نوع المحتوى',
+  url: 'الرابط',
+  patient_ids: 'المرضى',
+  module: 'الوحدة',
+  session_date: 'تاريخ الجلسة',
+  session_time: 'وقت الجلسة',
+  subscription: 'الاشتراك',
+  diagnosis: 'التشخيص',
+  'diagnosis.therapeutic_category_id': 'الفئة العلاجية',
+  'diagnosis.severity_text': 'شدة الحالة',
+  'diagnosis.note': 'ملاحظة التشخيص',
+  package_id: 'الباقة',
+  severity_text: 'شدة الحالة',
+}
 export function MutationStatus({
   mutation,
   refreshed = true,
@@ -394,16 +397,25 @@ export function MutationStatus({
   return (
     <>
       {mutation.error && <p role="alert">{mutation.error}</p>}
-      {mutation.wait > 0 && <p role="status">Wait {mutation.wait} seconds before retrying.</p>}
+      {!refreshed && (
+        <p role="status">الأزرار متوقفة حتى يكتمل تحميل البيانات. إن ظهر خطأ في التحميل فاضغط زر إعادة التحميل.</p>
+      )}
+      {mutation.busy && <p role="status">جارٍ التنفيذ…</p>}
+      {!mutation.online && (
+        <p role="status">أنت غير متصل بالإنترنت. ستعود الأزرار للعمل عند عودة الاتصال.</p>
+      )}
+      {mutation.wait > 0 && (
+        <p role="status">انتظر {mutation.wait} ثانية ثم أعد المحاولة؛ الأزرار متوقفة حتى ذلك الحين.</p>
+      )}
       {mutation.notice && <p role="status">{mutation.notice}</p>}
       {mutation.review && (
         <div role="alert">
           <p>
-            {mutation.review === 'conflict' ? 'رفض الخادم العملية لتعارضها مع الحالة الحالية.' : 'لم يصل تأكيد تنفيذ العملية.'}
-            {' '}راجع السجل المحدّث قبل إعادة الإرسال لتجنب التكرار.
+            {mutation.review === 'conflict' ? 'لم تُنفَّذ العملية لأن البيانات تغيّرت.' : 'لم يصل تأكيد تنفيذ العملية.'}
+            {' '}راجع البيانات المحدّثة قبل إعادة الإرسال لتجنب التكرار. الأزرار متوقفة حتى تؤكد المراجعة.
           </p>
           <button className="soft-button" disabled={!refreshed} onClick={mutation.acknowledge}>
-            I reviewed the refreshed records
+            راجعتُ البيانات المحدّثة
           </button>
         </div>
       )}
@@ -452,14 +464,14 @@ export function careDate(
   const instant = careInstant(session)
   if (instant !== null) {
     const label = formatTimestamp(instant, timezone)
-    if (label) return `${label} · ${timezone}`
+    if (label) return `${label} · ${timezoneLabel(timezone)}`
   }
   if (session.local) {
     const label = formatWallDateTime(session.local.date, session.local.time)
-    if (label) return `${label} · ${session.local.timezone}`
+    if (label) return `${label} · ${timezoneLabel(session.local.timezone)}`
   }
   const label = formatWallDateTime(session.session_date?.slice(0, 10) ?? null, session.session_time)
-  return label ? `${label} · UTC` : 'الموعد غير متاح'
+  return label ? `${label} · ${timezoneLabel('UTC')}` : 'الموعد غير متاح'
 }
 export function careMeetingUrl(session: CareSession): string | null {
   if (session.status !== 'confirmed') return null
@@ -509,7 +521,7 @@ export function CareStatus({ status }: { status: CareSession['status'] }) {
     <span
       className={`session-status ${status === 'confirmed' ? 'ready' : status === 'cancelled' || status === 'missed' ? 'canceled' : status === 'pending' ? 'unsure' : ''}`}
     >
-      {status === 'missed' ? 'لم تنعقد' : status.charAt(0).toUpperCase() + status.slice(1)}
+      {sessionStatusLabel(status)}
     </span>
   )
 }

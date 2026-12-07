@@ -130,7 +130,7 @@ function LiveHomeworkLibrary({ navigate, api }: { navigate: (path: string) => vo
         {library.error ? (
           <section className="r5-hw-empty" aria-label="تعذّر تحميل المكتبة">
             <h3 role="alert">تعذّر تحميل المحتوى</h3>
-            <p>لم نتمكن من قراءة مكتبتك من الخادم. هذا ليس دليلاً على أنها فارغة.</p>
+            <p>لم نتمكن من تحميل مكتبتك الآن. هذا لا يعني أنها فارغة.</p>
             <button type="button" className="r5-hw-cta" onClick={library.reload}>
               إعادة المحاولة
             </button>
@@ -175,6 +175,9 @@ function LiveHomeworkLibrary({ navigate, api }: { navigate: (path: string) => vo
                 </div>
               )
             })}
+            {!canWrite && !mutation.busy && mutation.online && !mutation.wait && !mutation.review && (
+              <p className="disabled-reason">تعمل أزرار الحذف بعد اكتمال تحميل المكتبة.</p>
+            )}
           </section>
         ) : (
           <section className="r5-hw-empty" aria-label="مكتبة فارغة">

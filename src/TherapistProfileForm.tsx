@@ -181,6 +181,9 @@ export function TherapistProfileForm({
           {mutation.pending ? 'جارٍ الإرسال…' : submitLabel}
         </button>
       </div>
+      {disabled && (
+        <p className="disabled-reason">تعديل الملف المهني متاح بعد اعتماد حسابك من إدارة المنصة.</p>
+      )}
     </form>
   )
 }

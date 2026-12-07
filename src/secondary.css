@@ -157,6 +157,9 @@
 .mobile-bottom-nav {
   display: none !important;
 }
+.secondary-search-hint {
+  display: none;
+}
 .secondary-offline-banner {
   display: flex;
   gap: 8px;
@@ -1475,6 +1478,10 @@
   }
   .secondary-search {
     display: none;
+  }
+  .secondary-search-hint {
+    display: block;
+    margin: 0;
   }
   .secondary-search.open {
     display: flex;

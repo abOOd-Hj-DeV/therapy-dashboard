@@ -146,7 +146,7 @@ describe('r5 homework navigation wiring', () => {
   it('shows the offline state on homework routes without touching the toggle', () => {
     window.history.replaceState({}, '', '/homework?state=offline')
     render(<App />)
-    expect(screen.getByText(/أنت غير متصل\. قد لا تكون بعض البيانات محدّثة\./)).toBeInTheDocument()
+    expect(screen.getByText(/أنت غير متصل بالإنترنت\. قد لا تكون بعض البيانات محدّثة/)).toBeInTheDocument()
   })
 
   it('protects /homework from fixture fallback in live mode', () => {

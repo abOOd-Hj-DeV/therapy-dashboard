@@ -76,7 +76,7 @@ describe('sessions and clinical visual markup contracts', () => {
     const { api } = await careApi('America/Los_Angeles')
     render(<SessionDetails api={api} navigate={vi.fn()} />)
     const history = await screen.findByRole('heading', { name: 'سجل حالات الجلسة' })
-    expect(within(history.parentElement!).getByText('1 Jan 2025')).toBeInTheDocument()
+    expect(within(history.parentElement!).getByText('01\u200f/01\u200f/2025')).toBeInTheDocument()
   })
 
   it('places the live sessions header outside the scrolling table and uses contextual initials', async () => {
@@ -93,7 +93,7 @@ describe('sessions and clinical visual markup contracts', () => {
     expect(avatar).toHaveTextContent('Tc')
     expect(avatar).toHaveAttribute('aria-hidden', 'true')
     expect(container.querySelector('.patient-cell img')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Schedule New' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'حجز جلسة جديدة' })).toBeDisabled()
   })
 
   it('labels a direct clinical record Patients while session details stay under Sessions', async () => {
@@ -136,14 +136,14 @@ describe('sessions and clinical visual markup contracts', () => {
   it('keeps selected library filters and assigned rows visibly distinct without enabling reassignment', async () => {
     const { api, writes } = await careApi()
     render(<SessionDetails api={api} navigate={vi.fn()} />)
-    const open = await screen.findByRole('button', { name: 'Add New Homework' })
+    const open = await screen.findByRole('button', { name: 'إضافة واجب جديد' })
     await waitFor(() => expect(open).toBeEnabled())
     fireEvent.click(open)
     const dialog = screen.getByRole('dialog')
-    const filters = within(dialog).getByRole('group', { name: 'Content type filters' })
-    const all = within(filters).getByRole('button', { name: 'All' })
+    const filters = within(dialog).getByRole('group', { name: 'تصفية حسب نوع المحتوى' })
+    const all = within(filters).getByRole('button', { name: 'الكل' })
     expect(all).toHaveClass('selected')
-    const text = within(filters).getByRole('button', { name: 'text' })
+    const text = within(filters).getByRole('button', { name: 'نص' })
     fireEvent.click(text)
     expect(text).toHaveClass('selected')
     expect(text).toHaveAttribute('aria-pressed', 'true')
@@ -210,7 +210,7 @@ describe('sessions and clinical visual markup contracts', () => {
     for (const status of ['completed', 'pending']) {
       const title = await screen.findByText(`Test ${status} module`)
       const article = title.closest('article')!
-      const checkbox = within(article).getByRole('checkbox', { name: status })
+      const checkbox = within(article).getByRole('checkbox', { name: status === 'completed' ? /مكتملة/ : /لم تكتمل بعد/ })
       expect(checkbox).toBeDisabled()
       expect(checkbox).toHaveProperty('checked', status === 'completed')
       const indicator = checkbox.nextElementSibling!

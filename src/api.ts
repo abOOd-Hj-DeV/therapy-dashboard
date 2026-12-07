@@ -47,7 +47,7 @@ export class ApiError extends Error {
   ) {
     const reasons: Record<string, string> = {
       upload_required: 'لم يُرفق الملف المطلوب.',
-      upload_invalid: 'لم يستلم الخادم ملفاً صالحاً.',
+      upload_invalid: 'لم يصل الملف بشكل صالح. أعد اختياره وحاول مجدداً.',
       upload_type: 'نوع الملف المرفوع غير مدعوم.',
       upload_size: 'يتجاوز الملف المرفوع الحجم المسموح.',
       chat_empty: 'الرسالة فارغة.',
@@ -69,7 +69,7 @@ export class ApiError extends Error {
           : status === 404
             ? 'السجل المطلوب غير متاح.'
             : status === 409
-              ? 'يتعارض الطلب مع حالة الخادم الحالية. حدّث قبل إعادة المحاولة.'
+              ? 'تغيّرت البيانات منذ آخر تحديث. حدّث الصفحة قبل إعادة المحاولة.'
               : status === 422
                 ? 'تحقق من المعلومات المُدخلة.'
                 : status === 429
@@ -77,8 +77,8 @@ export class ApiError extends Error {
                   : status === 413
                     ? 'المحتوى المُرسل كبير جداً.'
                     : status === 0
-                      ? 'لم يصل رد من الخادم. تحقق من اتصالك.'
-                      : 'تعذّر على الخادم إكمال الطلب. حدّث قبل إعادة المحاولة.'
+                      ? 'تعذّر الاتصال. تحقق من اتصالك بالإنترنت.'
+                      : 'تعذّر إكمال الطلب الآن. حدّث الصفحة قبل إعادة المحاولة.'
     ))
     this.name = 'ApiError'
   }
@@ -97,7 +97,7 @@ export function apiId(value: string): string {
 export function externalLink(value: string | null | undefined): { href: string | null; reason?: string } {
   try {
     const url = new URL(value ?? '')
-    if (url.protocol !== 'https:') return { href: null, reason: 'الرابط الخارجي لا يستخدم HTTPS.' }
+    if (url.protocol !== 'https:') return { href: null, reason: 'الرابط الخارجي غير آمن؛ يجب أن يبدأ بـ ‎https://‎.' }
     if (url.username || url.password) return { href: null, reason: 'الرابط الخارجي يحتوي على بيانات دخول غير مسموح بها.' }
     return { href: url.href }
   } catch {
@@ -380,7 +380,7 @@ export class ApiClient {
       destination.origin !== new URL(this.base).origin ||
       !destination.pathname.startsWith(new URL(this.base).pathname + '/')
     )
-      throw new Error('تُقبل فقط المسارات النسبية للـAPI.')
+      throw new Error('تعذّر إكمال الطلب: العنوان غير صالح.')
     const generation = this.generation
     const controller = new AbortController()
     const onAbort = () => controller.abort()

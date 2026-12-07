@@ -60,13 +60,13 @@ describe('r5 dialogs-remove: DeleteTemplateDialog (refs r5-113..115)', () => {
     const dialog = screen.getByRole('dialog', { name: 'حذف القالب؟' })
     expect(
       within(dialog).getByText(
-        'Are you sure you want to delete “Daily Breathing Exercise”? This action cannot be undone. هذا القالب مسند حالياً إلى 14 مريضاً.',
+        'هل تريد حذف «Daily Breathing Exercise»؟ لا يمكن التراجع عن الحذف. هذا القالب مسند حالياً إلى 14 مريضاً.',
       ),
     ).toBeInTheDocument()
-    fireEvent.click(within(dialog).getByRole('button', { name: 'cancel' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'إلغاء' }))
     expect(onClose).toHaveBeenCalledTimes(1)
     expect(onDelete).not.toHaveBeenCalled()
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete template' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'حذف القالب' }))
     expect(onDelete).toHaveBeenCalledTimes(1)
   })
 
@@ -75,7 +75,7 @@ describe('r5 dialogs-remove: DeleteTemplateDialog (refs r5-113..115)', () => {
     render(<SessionDetails navigate={vi.fn()} />)
     const dialog = screen.getByRole('dialog', { name: 'حذف القالب؟' })
     expect(dialog).toHaveClass('r5-delete-template-modal')
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete template' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'حذف القالب' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(
       screen.getByText('عرض تجريبي فقط: لم يُحذف أي قالب. لا يوجد خادم متصل.'),

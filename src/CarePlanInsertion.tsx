@@ -51,19 +51,19 @@ function LiveCarePlanInsertion({ navigate, api }: { navigate: (path: string) => 
           <div className="cpi-notice" role="status">
             <p>{notice}</p>
             <button type="button" onClick={() => setNotice('')}>
-              Dismiss
+              إغلاق
             </button>
           </div>
         )}
         <div className="cpi-layout">
-          <section className="cpi-card cpi-empty" aria-label="Care plan unavailable">
-            <h2>تحرير خطة الرعاية غير متصل</h2>
+          <section className="cpi-card cpi-empty" aria-label="خطة الرعاية غير متاحة">
+            <h2>تحرير خطة الرعاية غير متاح</h2>
             <p>
-              The therapist API does not expose care-plan stages or a homework library, so no stages
-              are shown and nothing can be inserted, published, assigned, repositioned, or deleted here.
+              مراحل خطة الرعاية غير متاحة في لوحة المعالج حالياً، لذلك لا تظهر هنا مراحل ولا يمكن
+              إدراج واجب أو نشره أو إسناده أو نقله أو حذفه من هذه الصفحة.
             </p>
-            <button type="button" className="cpi-action" onClick={() => setNotice('تحرير خطة الرعاية غير متاح في API المعالج.')}>
-              Why is this empty?
+            <button type="button" className="cpi-action" onClick={() => setNotice('تحرير خطة الرعاية غير متاح في لوحة المعالج حالياً. يمكنك إسناد المحتوى للمريض من سجله السريري.')}>
+              لماذا الصفحة فارغة؟
             </button>
           </section>
         </div>

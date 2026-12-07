@@ -39,7 +39,7 @@ describe('profile and settings', () => {
     await user.click(screen.getByRole('button', { name: 'Edit Profile' }))
     await user.clear(dialog().getByLabelText('Name'))
     await user.type(dialog().getByLabelText('Name'), 'Changed name')
-    await user.click(dialog().getByRole('button', { name: 'Cancel' }))
+    await user.click(dialog().getByRole('button', { name: 'إلغاء' }))
     expect(screen.getByRole('heading', { name: 'أحمد محمد' })).toBeInTheDocument()
   })
   it('applies validated profile edits locally', async () => {
@@ -76,7 +76,7 @@ describe('profile and settings', () => {
     const user = userEvent.setup()
     open('/profile/settings?state=preferences')
     await user.click(dialog().getByRole('switch', { name: 'رسائل جديدة من العملاء' }))
-    await user.click(dialog().getByRole('button', { name: 'Cancel' }))
+    await user.click(dialog().getByRole('button', { name: 'إلغاء' }))
     await user.click(screen.getByRole('button', { name: 'Notification Settings' }))
     expect(dialog().getByRole('switch', { name: 'رسائل جديدة من العملاء' })).toBeChecked()
     await user.click(dialog().getByRole('switch', { name: 'رسائل جديدة من العملاء' }))
@@ -132,7 +132,7 @@ describe('profile and settings', () => {
   it('supports cancel and confirm for frontend logout', async () => {
     const user = userEvent.setup()
     open('/profile/settings?state=logout')
-    await user.click(dialog().getByRole('button', { name: 'Cancel' }))
+    await user.click(dialog().getByRole('button', { name: 'إلغاء' }))
     expect(window.location.pathname).toBe('/profile/settings')
     await user.click(screen.getByRole('button', { name: 'Log Out' }))
     await user.click(dialog().getByRole('button', { name: 'Log out' }))
@@ -148,7 +148,7 @@ describe('wallet and integration', () => {
     await user.click(screen.getByRole('button', { name: 'Earnings' }))
     expect(screen.getByText('سارة علي')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Withdrawals' }))
-    expect(screen.getAllByText('SA** **** **** 1234 · 1 May 2024')).toHaveLength(6)
+    expect(screen.getAllByText('SA** **** **** 1234 · 01\u200f/05\u200f/2024')).toHaveLength(6)
   })
   it('previews Shamcash without moving money', async () => {
     const user = userEvent.setup()
@@ -186,7 +186,7 @@ describe('wallet and integration', () => {
     expect(screen.getByText(/أنت غير متصل/)).toBeInTheDocument()
     online.mockReturnValue(true)
     fireEvent(window, new Event('online'))
-    expect(screen.queryByText(/أنت غير متصل\. قد لا تكون بعض البيانات محدّثة\./)).not.toBeInTheDocument()
+    expect(screen.queryByText(/أنت غير متصل بالإنترنت\. قد لا تكون بعض البيانات محدّثة/)).not.toBeInTheDocument()
   })
   it('opens wallet from the original dashboard', async () => {
     const user = userEvent.setup()

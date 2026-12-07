@@ -35,7 +35,7 @@ describe('workspace offline presentation and connectivity', () => {
   it('uses an accessible text status and decorative 18px wifi-slash, not a warning glyph', () => {
     render(<Workspace title="Chats" active="Messages" offline navigate={vi.fn()}>Content</Workspace>)
     const banner = screen.getByRole('status')
-    expect(banner).toHaveTextContent('أنت غير متصل. قد لا تكون بعض البيانات محدّثة.')
+    expect(banner).toHaveTextContent('أنت غير متصل بالإنترنت. قد لا تكون بعض البيانات محدّثة، وتتوقف أزرار الإرسال والحفظ حتى يعود الاتصال.')
     expect(banner).not.toHaveTextContent('⚠')
     expect(banner.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
     expect(banner.querySelector('svg')).toHaveAttribute('width', '18')

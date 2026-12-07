@@ -8,14 +8,14 @@ export function Icon({ name, className = '' }: { name: string; className?: strin
 
 export function Logo({ wordmark = false, wordmarkText }: { wordmark?: boolean; wordmarkText?: string }) {
   return (
-    <span className="brand" aria-label={wordmarkText ?? 'Sakina'}>
+    <span className="brand" aria-label={wordmarkText ?? 'سكينة'}>
       <span className="brand-symbol">
         <img src={asset('auth-imgRectangle6.png')} alt="" />
       </span>
       {wordmark && (wordmarkText ? (
         <span className="brand-wordmark brand-wordmark-text" aria-hidden="true">{wordmarkText}</span>
       ) : (
-        <img className="brand-wordmark" src={asset('dashboard-imgLabel.png')} alt="Sakina" />
+        <img className="brand-wordmark" src={asset('dashboard-imgLabel.png')} alt="سكينة" />
       ))}
     </span>
   )
@@ -124,5 +124,19 @@ export function Modal({
       </div>
       {children}
     </dialog>
+  )
+}
+
+// Visible reason for the disabled previous/next buttons of a pager.
+export function PageHint({ page, last }: { page: number; last: number }) {
+  if (page > 1 && page < last) return null
+  return (
+    <p className="disabled-reason">
+      {last <= 1
+        ? 'كل النتائج معروضة في هذه الصفحة؛ لا توجد صفحات أخرى.'
+        : page <= 1
+          ? 'هذه أول صفحة؛ لا توجد صفحة قبلها.'
+          : 'هذه آخر صفحة؛ لا توجد صفحة بعدها.'}
+    </p>
   )
 }

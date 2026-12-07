@@ -3,6 +3,7 @@ import { ApiClient, apiErrorMessage, apiId } from './api'
 import { useApiUser } from './api-hooks'
 import { asset } from './assets'
 import { formatTimestamp } from './display-date'
+import { PageHint } from './ui'
 import {
   useChatConnectivity,
   useChatLifetime,
@@ -196,7 +197,7 @@ function ActorNotifications({ api, navigate, onUnreadCount }: Props & { api: Api
           </button>
         </p>
       )}
-      {!!resource.retryAt && <p role="status">بانتظار إعادة المحاولة على الخادم.</p>}
+      {!!resource.retryAt && <p role="status">طلبات كثيرة في وقت قصير. ستعود الأزرار للعمل تلقائياً بعد لحظات.</p>}
       {resource.data && (
         <>
           <p className="notification-count">إشعارات غير مقروءة: {resource.data.unread_count}</p>
@@ -207,6 +208,9 @@ function ActorNotifications({ api, navigate, onUnreadCount }: Props & { api: Api
           >
             وضع الكل كمقروء
           </button>
+          {!resource.data.unread_count && (
+            <p className="disabled-reason">كل الإشعارات مقروءة؛ يعمل الزر عند وصول إشعار جديد.</p>
+          )}
           {resource.data.data.length === 0 && !resource.error && <p>لا توجد إشعارات.</p>}
           {resource.data.data.map((item) => {
             const route = destination(item)
@@ -289,6 +293,7 @@ function ActorNotifications({ api, navigate, onUnreadCount }: Props & { api: Api
             >
               الإشعارات التالية
             </button>
+            <PageHint page={page} last={resource.data.pagination.last_page} />
           </nav>
         </>
       )}

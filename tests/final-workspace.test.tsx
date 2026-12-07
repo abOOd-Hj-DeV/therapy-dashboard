@@ -19,8 +19,8 @@ describe('final Help phone shell', () => {
       <Workspace title="Profile" active="Profile" navigate={navigate}>Help content</Workspace>,
     )
     expect(container.querySelector('.workspace')).toHaveClass('profile-help-workspace')
-    expect(screen.getByPlaceholderText('ابحث...')).toBeDisabled()
-    expect(screen.getByPlaceholderText('ابحث...')).toHaveAccessibleName('البحث غير متاح')
+    expect(screen.getByPlaceholderText('البحث غير متاح في هذه الصفحة')).toBeDisabled()
+    expect(screen.getByPlaceholderText('البحث غير متاح في هذه الصفحة')).toHaveAccessibleName('البحث غير متاح')
     const navigation = screen.getByRole('navigation', { name: 'تنقل الجوال' })
     expect(within(navigation).getAllByRole('button')).toHaveLength(9)
     expect(within(navigation).getByRole('button', { name: 'الملف الشخصي' })).toHaveAttribute('aria-current', 'page')
@@ -124,7 +124,7 @@ describe('final offline shell spacing', () => {
       <Workspace title="Dashboard" active="Wallet" navigate={vi.fn()}>Wallet overview</Workspace>,
     )
     expect(container.querySelector('.workspace')).toHaveClass('wallet-workspace', 'demo-workspace', 'secondary-offline')
-    expect(screen.getByRole('status')).toHaveTextContent('أنت غير متصل. قد لا تكون بعض البيانات محدّثة.')
+    expect(screen.getByRole('status')).toHaveTextContent('أنت غير متصل بالإنترنت. قد لا تكون بعض البيانات محدّثة، وتتوقف أزرار الإرسال والحفظ حتى يعود الاتصال.')
     expect(screen.getByText('Wallet overview')).toBeInTheDocument()
   })
 })

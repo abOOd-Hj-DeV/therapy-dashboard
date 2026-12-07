@@ -120,8 +120,21 @@ function walletValue(value: unknown): WalletSummary {
     recent_withdrawals: item.recent_withdrawals.map(withdrawalValue),
   }
 }
+function currencyLabel(currency: string): string {
+  if (currency === 'SAR') return 'ر.س'
+  if (currency === 'USD') return '$'
+  if (currency === 'SYP') return 'ل.س'
+  if (!/[A-Za-z]/.test(currency)) return currency
+  try {
+    const name = new Intl.DisplayNames('ar', { type: 'currency' }).of(currency.toUpperCase())
+    if (name && !/[A-Za-z]/.test(name)) return name
+  } catch {
+    // Unknown codes fall through to the neutral label.
+  }
+  return 'بعملة المحفظة'
+}
 function money(amount: number, currency: string): string {
-  const displayCurrency = currency === 'SAR' ? 'ر.س' : currency === 'USD' ? '$' : currency
+  const displayCurrency = currencyLabel(currency)
   return `${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${displayCurrency}`
 }
 function reportDate(value: unknown): string {
@@ -394,6 +407,9 @@ function LiveWallet({ api, navigate }: LiveProps) {
                   {flow.uncertain ? 'بتّ طلب السحب' : 'طلب سحب'}
                 </button>
               </nav>
+              {restricted && !flow.intent && (
+                <p className="disabled-reason">زر طلب السحب متوقف: {blocker}</p>
+              )}
               {tab === 'withdrawals' ? (
                 <div className="wallet-transactions">
                   <div className="wallet-mobile-list-heading">
@@ -556,6 +572,7 @@ function LiveWallet({ api, navigate }: LiveProps) {
                   >
                     مراجعة الطلب
                   </button>
+                  {restricted && <p className="disabled-reason">زر المراجعة متوقف: {blocker}</p>}
                 </>
               ) : (
                 <>
@@ -571,7 +588,7 @@ function LiveWallet({ api, navigate }: LiveProps) {
                   {flow.uncertain && (
                     <p>
                       نتيجة الطلب غير مؤكدة. أبقِ هذه الصفحة مفتوحة وتحقّق من الطلبات الأخيرة قبل
-                      إعادة المحاولة. يمكنك إعادة إرسال الطلب نفسه فقط دون تعديل وبمفتاحه الأصلي.
+                      إعادة المحاولة. يمكنك إعادة إرسال الطلب نفسه فقط دون تعديل.
                       إذا بقيت النتيجة مجهولة أو مرّت 24 ساعة على الطلب، تواصل مع الدعم المالي قبل
                       تقديم طلب جديد.
                     </p>
@@ -603,6 +620,26 @@ function LiveWallet({ api, navigate }: LiveProps) {
                         ? 'إعادة الطلب نفسه'
                         : 'تأكيد الطلب للمراجعة'}
                   </button>
+                  {!flow.busy && restricted && (
+                    <p className="disabled-reason">زر التأكيد متوقف: {blocker}</p>
+                  )}
+                  {!flow.busy && !restricted && wallet?.currency !== flow.intent.currency && (
+                    <p className="disabled-reason">
+                      زر التأكيد متوقف لأن عملة المحفظة تغيّرت منذ إعداد الطلب. أغلق النافذة وأنشئ
+                      طلباً جديداً.
+                    </p>
+                  )}
+                  {!flow.busy && flow.uncertain && !flow.reconciled && (
+                    <p className="disabled-reason">
+                      زر إعادة الطلب يعمل بعد الضغط على «التحقق من الطلبات الأخيرة».
+                    </p>
+                  )}
+                  {!flow.busy && flow.uncertain && flow.reconciled && flow.expired && (
+                    <p className="disabled-reason">
+                      انتهت مهلة إعادة إرسال هذا الطلب (24 ساعة). تواصل مع الدعم المالي قبل تقديم
+                      طلب جديد.
+                    </p>
+                  )}
                   {!flow.uncertain && (
                     <button
                       type="button"
@@ -795,7 +832,7 @@ function useWithdrawalFlow(api: ApiClient, wallet: WalletSummary | null, reload:
     setError(
       fresh.currency !== original.currency
         ? 'تغيّرت عملة المحفظة. لا تعِد المحاولة؛ يجب على الدعم المالي تسوية الطلب السابق.'
-        : 'نتيجة الطلب السابق ما زالت مجهولة. تحديث السجل الأخير لا يثبت فشلها. أعد فقط الطلب نفسه بمفتاحه الأصلي؛ لا تبدأ طلباً جديداً. تواصل مع الدعم المالي إن لم تُحل.',
+        : 'نتيجة الطلب السابق ما زالت مجهولة. تحديث السجل الأخير لا يثبت فشلها. أعد فقط الطلب نفسه دون تعديل؛ لا تبدأ طلباً جديداً. تواصل مع الدعم المالي إن لم تُحل.',
     )
     reload()
   }

@@ -327,7 +327,7 @@ function DemoProfile({ page, navigate }: { page: Page; navigate: (path: string) 
               <p className="remaining-muted">Demo only: no authenticated server session exists.</p>
               <footer className="remaining-form-actions">
                 <button className="remaining-cancel" onClick={close}>
-                  Cancel
+                  إلغاء
                 </button>
                 <button className="remaining-danger" onClick={() => navigate('/login')}>
                   Log out

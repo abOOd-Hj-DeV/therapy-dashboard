@@ -3,18 +3,8 @@ import { apiId, type ApiClient } from './api'
 import { useApiUser } from './api-hooks'
 import { formatCalendarDate, formatTimestamp } from './display-date'
 import { DesignIcon, Workspace } from './Workspace'
-import {
-  CareAvatar,
-  MutationStatus,
-  ResourceStatus,
-  careDate,
-  careInstant,
-  useCareMutation,
-  useCareResource,
-  type CareClient,
-  type CareContent,
-  type CareSession,
-} from './api-sessions-and-clinical-support'
+import { CareAvatar, MutationStatus, ResourceStatus, careDate, careInstant, useCareMutation, useCareResource, type CareClient, type CareContent, type CareSession } from './api-sessions-and-clinical-support'
+import { arabicLabel, assessmentLabels, complianceLabels, contentTypeLabels, enrollmentLabels, genderLabels, mediumLabel, sessionStatusLabel, verificationLabels } from './arabic-labels'
 import './visual-client-profile.css'
 
 type ClientRead = {
@@ -113,7 +103,7 @@ function ClientProfileContent({ api, navigate, patientId }: Props & { patientId:
     if (!ready || !notesReady || mutation.disabled || note.trim().length < 3 || note.trim().length > 5000) return
     await mutation.run(`${base}/notes`, { body: note.trim() }, {
       onSuccess: () => setNote(''),
-      success: 'أُضيفت ملاحظة المعالج الخاصة على الخادم.',
+      success: 'تمت إضافة ملاحظتك الخاصة.',
     })
   }
   return (
@@ -127,10 +117,10 @@ function ClientProfileContent({ api, navigate, patientId }: Props & { patientId:
       <div className="client-profile-layout">
         <aside className="client-profile-summary">
           <div className="client-profile-identity">
-            <CareAvatar name={relationship?.full_name || 'Client'} detail />
+            <CareAvatar name={relationship?.full_name || 'عميل'} detail />
             <div>
-              <h2>{relationship?.full_name || 'Client'}</h2>
-              {ready && <p>Age {profile.data?.client.age} · {profile.data?.client.gender}</p>}
+              <h2>{relationship?.full_name || 'عميل'}</h2>
+              {ready && <p>العمر {profile.data?.client.age} · {arabicLabel(profile.data?.client.gender, genderLabels, 'غير محدد')}</p>}
             </div>
           </div>
           <button
@@ -138,19 +128,32 @@ function ClientProfileContent({ api, navigate, patientId }: Props & { patientId:
             disabled={!active}
             onClick={() => navigate(`/chats?client=${patientId}`)}
           >
-            Contact patient
+            مراسلة العميل
           </button>
+          {!active && (
+            <p className="disabled-reason">
+              {clients.loading
+                ? 'يعمل زر المراسلة بعد اكتمال تحميل بيانات العميل.'
+                : clients.error
+                  ? 'زر المراسلة متوقف لتعذّر تحميل بيانات العميل. اضغط زر إعادة التحميل.'
+                  : 'المراسلة متاحة للعملاء الحاليين فقط، وهذا العميل ليس ضمن عملائك الحاليين.'}
+            </p>
+          )}
           <div className="client-profile-actions">
-            <button className="soft-button" disabled title="حجز المعالج غير مدعوم في API">
-              Schedule
+            <button className="soft-button" disabled>
+              حجز موعد
             </button>
-            <button className="soft-button" disabled title="الاتصال غير متاح في API">
-              Call
+            <button className="soft-button" disabled>
+              اتصال
             </button>
           </div>
+          <p className="disabled-reason">
+            الحجز غير متاح للمعالج: العميل هو من يحجز الجلسة من تطبيقه. والاتصال الهاتفي غير متاح
+            من المنصة؛ استخدم المراسلة أو رابط الجلسة.
+          </p>
           <h3>معلومات التواصل</h3>
-          <p className="client-profile-unavailable">Contact details are not supplied by the therapist API.</p>
-          <h3>Subscription</h3>
+          <p className="client-profile-unavailable">بيانات التواصل المباشر مع العميل لا تُعرض للمعالج؛ تواصل معه عبر المراسلة.</p>
+          <h3>الاشتراك</h3>
           {care.error ? (
             <p className="client-profile-unavailable">تعذّر تحميل بيانات الاشتراك.</p>
           ) : !care.data ? (
@@ -164,25 +167,25 @@ function ClientProfileContent({ api, navigate, patientId }: Props & { patientId:
               {enrollment && (
                 <p className="client-profile-unavailable">
                   {programName || 'برنامج'}
-                  {packageName ? ` · ${packageName}` : ''} · {enrollment.status}
+                  {packageName ? ` · ${packageName}` : ''} · {arabicLabel(enrollment.status, enrollmentLabels, 'الحالة غير معروفة')}
                 </p>
               )}
               {subscription && (
                 <p className="client-profile-unavailable">
-                  {subscription.verification_status || 'الحالة غير متاحة'} ·{' '}
-                  {formatCalendarDate(subscription.start_date) || 'بدء غير متاح'} →{' '}
-                  {formatCalendarDate(subscription.end_date) || 'انتهاء غير متاح'}
+                  {arabicLabel(subscription.verification_status, verificationLabels, 'الحالة غير متاحة')} · من{' '}
+                  {formatCalendarDate(subscription.start_date) || 'تاريخ بدء غير متاح'} إلى{' '}
+                  {formatCalendarDate(subscription.end_date) || 'تاريخ انتهاء غير متاح'}
                 </p>
               )}
             </>
           )}
         </aside>
         <div className="client-profile-content">
-          <div className="client-profile-tabs" role="tablist" aria-label="Client profile sections">
+          <div className="client-profile-tabs" role="tablist" aria-label="أقسام ملف العميل">
             {([
-              ['overview', 'Overview'],
-              ['sessions', 'Sessions'],
-              ['notes', 'Notes'],
+              ['overview', 'نظرة عامة'],
+              ['sessions', 'الجلسات'],
+              ['notes', 'الملاحظات'],
               ['content', 'محتوى مخصص'],
             ] as const).map(([value, label]) => (
               <button
@@ -196,7 +199,7 @@ function ClientProfileContent({ api, navigate, patientId }: Props & { patientId:
               </button>
             ))}
           </div>
-          <ResourceStatus resource={clients} label="clients" />
+          <ResourceStatus resource={clients} label="قائمة العملاء" />
           {!clients.loading && !clients.error && !relationship && (
             <p role="alert">هذا العميل ليس في قائمة عملائك الحالية.</p>
           )}
@@ -214,12 +217,12 @@ function ClientProfileContent({ api, navigate, patientId }: Props & { patientId:
               </div>
               <div className="client-profile-clinical">
                 <div><span>درجة التقييم</span><strong>{profile.data.clinical.assessment_score}</strong></div>
-                <div><span>Compliance</span><strong>{profile.data.clinical.compliance_level || 'Unavailable'}</strong></div>
-                <div><span>علامة السلامة</span><strong>{profile.data.clinical.safety_flag ? 'Flagged' : 'بدون علامة'}</strong></div>
+                <div><span>الالتزام</span><strong>{arabicLabel(profile.data.clinical.compliance_level, complianceLabels, 'غير متاح')}</strong></div>
+                <div><span>علامة السلامة</span><strong>{profile.data.clinical.safety_flag ? 'توجد علامة خطر' : 'بدون علامة'}</strong></div>
                 {profile.data.clinical.latest_assessment && (
-                  <div><span>Latest assessment · {profile.data.clinical.latest_assessment.type}</span><strong>{profile.data.clinical.latest_assessment.score}</strong></div>
+                  <div><span>آخر تقييم · {arabicLabel(profile.data.clinical.latest_assessment.type, assessmentLabels, 'تقييم')}</span><strong>{profile.data.clinical.latest_assessment.score}</strong></div>
                 )}
-                <p>لا يوفّر API مخططات التقدم أو الاستنتاجات الإكلينيكية.</p>
+                <p>مخططات التقدم والاستنتاجات الإكلينيكية غير متاحة حالياً.</p>
               </div>
             </div>
           )}
@@ -228,12 +231,13 @@ function ClientProfileContent({ api, navigate, patientId }: Props & { patientId:
               <div className="client-profile-session-controls">
                 <div role="group" aria-label="تصفية جلسات العميل">
                   {['All', 'Upcoming', 'Completed', 'Cancelled'].map((value) => (
-                    <button key={value} className={filter === value ? 'selected' : ''} onClick={() => setFilter(value)}>{value}</button>
+                    <button key={value} className={filter === value ? 'selected' : ''} onClick={() => setFilter(value)}>{{ All: 'الكل', Upcoming: 'القادمة', Completed: 'المكتملة', Cancelled: 'الملغاة' }[value]}</button>
                   ))}
                 </div>
-                <button className="teal-button" disabled title="حجز المعالج غير مدعوم في API">Schedule session</button>
+                <button className="teal-button" disabled>حجز جلسة</button>
               </div>
-              {!sessionRows.length && <p className="client-profile-empty">No {filter.toLowerCase()} sessions available.</p>}
+              <p className="disabled-reason">الحجز غير متاح للمعالج: العميل هو من يحجز الجلسة من تطبيقه.</p>
+              {!sessionRows.length && <p className="client-profile-empty">لا توجد جلسات مطابقة.</p>}
               {sessionRows.map((session) => (
                 <button
                   key={session.id}
@@ -241,17 +245,17 @@ function ClientProfileContent({ api, navigate, patientId }: Props & { patientId:
                   onClick={() => navigate(`/sessions/upcoming?id=${apiId(session.id)}`)}
                 >
                   <span className="client-profile-session-mark" aria-hidden="true"><DesignIcon name="part2-07-imgCalendarAlt.svg" /></span>
-                  <span className="client-profile-session-copy"><strong>{session.is_initial ? 'استشارة أولية' : 'جلسة علاج'}</strong><small>{careDate(session, timezone)} · {session.medium}</small></span>
-                  <span className="client-profile-session-status">{session.status === 'missed' ? 'لم تنعقد' : session.status}</span>
+                  <span className="client-profile-session-copy"><strong>{session.is_initial ? 'استشارة أولية' : 'جلسة علاج'}</strong><small>{careDate(session, timezone)} · {mediumLabel(session.medium)}</small></span>
+                  <span className="client-profile-session-status">{sessionStatusLabel(session.status)}</span>
                 </button>
               ))}
             </div>
           )}
           {active && tab === 'notes' && (
             <div className="client-profile-notes">
-              <ResourceStatus resource={notes} label="ملاحظات خاصة" />
+              <ResourceStatus resource={notes} label="الملاحظات الخاصة" />
               <form onSubmit={(event) => void addNote(event)} className="client-profile-note-form">
-                <label htmlFor="client-note">New Note</label>
+                <label htmlFor="client-note">ملاحظة جديدة</label>
                 <textarea
                   id="client-note"
                   placeholder="اكتب ملاحظتك هنا..."
@@ -259,7 +263,10 @@ function ClientProfileContent({ api, navigate, patientId }: Props & { patientId:
                   maxLength={5000}
                   onChange={(event) => setNote(event.target.value)}
                 />
-                <button className="teal-button" disabled={!ready || !notesReady || mutation.disabled || note.trim().length < 3}>Add Note</button>
+                <button className="teal-button" disabled={!ready || !notesReady || mutation.disabled || note.trim().length < 3}>إضافة الملاحظة</button>
+                {note.trim().length < 3 && (
+                  <p className="disabled-reason">يعمل زر الإضافة بعد كتابة ملاحظة من 3 أحرف على الأقل.</p>
+                )}
               </form>
               <MutationStatus mutation={mutation} refreshed={notesReady} />
               <h3>الملاحظات السابقة</h3>
@@ -289,10 +296,10 @@ function ClientProfileContent({ api, navigate, patientId }: Props & { patientId:
           )}
           {active && tab === 'content' && (
             <div className="client-profile-content-list">
-              <ResourceStatus resource={content} label="محتوى مسند" />
+              <ResourceStatus resource={content} label="المحتوى المسند" />
               <h3>محتوى مخصص</h3>
               {!content.loading && !content.error && !content.data?.length && <p>لا يوجد محتوى مسند بعد.</p>}
-              {content.data?.map((item) => <article key={item.id} className="client-profile-note"><strong>{item.title}</strong><p>{item.content_type}</p></article>)}
+              {content.data?.map((item) => <article key={item.id} className="client-profile-note"><strong>{item.title}</strong><p>{arabicLabel(item.content_type, contentTypeLabels, 'محتوى')}</p></article>)}
             </div>
           )}
         </div>

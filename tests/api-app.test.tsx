@@ -230,11 +230,11 @@ describe('live routing boundaries', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'تسجيل الخروج' }))
     const phone = await screen.findByLabelText('رقم واتساب')
     expect(api.getUser()).toBeNull()
-    expect(screen.queryByText(/سُجّل خروجك محلياً\. تعذّر تأكيد إلغاء الجلسة على الخادم؛ سجّل الدخول واستخدم «تسجيل الخروج من جميع الأجهزة» قبل ترك جهاز مشترك\./)).not.toBeInTheDocument()
+    expect(screen.queryByText(/سُجّل خروجك من هذا الجهاز، لكن تعذّر التأكد من إنهاء الجلسة تماماً؛ سجّل الدخول واستخدم «تسجيل الخروج من جميع الأجهزة» قبل ترك جهاز مشترك\./)).not.toBeInTheDocument()
 
     await act(async () => finishLogout(json({}, 503)))
     expect(window.location.search).toBe('?logout=revocation-unknown')
-    expect(screen.getByText(/سُجّل خروجك محلياً\. تعذّر تأكيد إلغاء الجلسة على الخادم؛ سجّل الدخول واستخدم «تسجيل الخروج من جميع الأجهزة» قبل ترك جهاز مشترك\./)).toBeInTheDocument()
+    expect(screen.getByText(/سُجّل خروجك من هذا الجهاز، لكن تعذّر التأكد من إنهاء الجلسة تماماً؛ سجّل الدخول واستخدم «تسجيل الخروج من جميع الأجهزة» قبل ترك جهاز مشترك\./)).toBeInTheDocument()
     expect(screen.getByLabelText('رقم واتساب')).toBe(phone)
   })
 

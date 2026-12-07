@@ -4,7 +4,18 @@ import { useApiResource } from './api-hooks'
 import { trackCareMutation } from './api-resource-refresh'
 import { formatTimestamp } from './display-date'
 import { Workspace } from './Workspace'
+import { redFlagDescription } from './arabic-labels'
+import { PageHint } from './ui'
 import './red-flags.css'
+
+function actionHistory(text: string, timezone: string) {
+  return text
+    .replace(/(^|\n)System — /g, '$1النظام — ')
+    .replace(
+      /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})/g,
+      (value) => formatTimestamp(value, timezone, 'ar-SY-u-nu-latn') || value,
+    )
+}
 
 type Decision = 'reactivate' | 'keep_hold' | 'close'
 
@@ -66,7 +77,7 @@ const demoFlags: RedFlag[] = [
     patient_whatsapp: '+963944123456',
     type: 'safety',
     source: 'assessment',
-    description: 'أشار المريض في السؤال التاسع من PHQ-9 إلى أفكار لإيذاء النفس.',
+    description: 'أشار المريض في السؤال التاسع من مقياس الاكتئاب إلى أفكار لإيذاء النفس.',
     priority: 'high',
     status: 'open',
     created_at: '2025-03-14T08:30:00+03:00',
@@ -147,7 +158,7 @@ export function RedFlags({
   return (
     <Workspace title="حالات الخطر" active="RedFlags" navigate={navigate} api={api}>
       <section className="red-flags-page" aria-label="حالات الخطر">
-        {demo && <p className="red-flags-demo-notice">عرض تجريبي — لا تُرسل الإجراءات إلى الخادم.</p>}
+        {demo && <p className="red-flags-demo-notice">عرض تجريبي — لا تُحفظ الإجراءات.</p>}
         {!demo && loading && <p role="status">جارٍ تحميل حالات الخطر...</p>}
         {!demo && error && (
           <p className="red-flags-error" role="alert">
@@ -188,7 +199,7 @@ export function RedFlags({
 
               <div className="red-flag-reason">
                 <strong>{redFlagLabel(flag.type, flag.source)}</strong>
-                <p>{flag.description}</p>
+                <p>{redFlagDescription(flag.description)}</p>
                 {flag.assessment_score != null && <p>الدرجة: {flag.assessment_score}</p>}
               </div>
 
@@ -196,7 +207,7 @@ export function RedFlags({
                 المعالج: {flag.therapist_name ?? 'غير معيّن'} · {formatTimestamp(flag.created_at, timezone, 'ar-SY-u-nu-latn') || '—'}
               </p>
 
-              {flag.action_taken && <p className="red-flag-history">{flag.action_taken}</p>}
+              {flag.action_taken && <p className="red-flag-history">{actionHistory(flag.action_taken, timezone)}</p>}
 
               <div className="red-flag-actions">
                 {digits && (demo ? (
@@ -249,6 +260,9 @@ export function RedFlags({
                   >
                     {isSubmitting ? 'جارٍ الحفظ...' : 'حفظ القرار'}
                   </button>
+                  {!demo && !isSubmitting && note.trim().length < 3 && (
+                    <p className="disabled-reason">يعمل زر حفظ القرار بعد كتابة ملاحظة من 3 أحرف على الأقل.</p>
+                  )}
                 </form>}
                 {errors[flag.id] && <p className="red-flags-error" role="alert">{errors[flag.id]}</p>}
               </div>
@@ -262,6 +276,7 @@ export function RedFlags({
               <span>الصفحة {page} من {pagination.last_page} · إجمالي البلاغات: {pagination.total}</span>
             )}
             <button type="button" disabled={!pagination || page >= pagination.last_page} onClick={() => changePage(page + 1)}>الصفحة التالية</button>
+            <PageHint page={page} last={pagination?.last_page ?? page} />
           </nav>
         )}
       </section>

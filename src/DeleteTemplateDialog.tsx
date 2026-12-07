@@ -14,16 +14,16 @@ export function DeleteTemplateDialog({
   return (
     <Modal title="حذف القالب؟" className="r5-delete-template-modal" onClose={onClose}>
       <p className="r5-delete-template-copy">
-        Are you sure you want to delete “{templateName}”? This action cannot be undone.
+        هل تريد حذف «{templateName}»؟ لا يمكن التراجع عن الحذف.
         {assignedCount !== undefined &&
           ` هذا القالب مسند حالياً إلى ${assignedCount} مريضاً.`}
       </p>
       <footer className="r5-delete-template-actions">
         <button type="button" className="r5-delete-template-cancel" onClick={onClose}>
-          cancel
+          إلغاء
         </button>
         <button type="button" className="r5-delete-template-confirm" onClick={onDelete}>
-          Delete template
+          حذف القالب
         </button>
       </footer>
     </Modal>

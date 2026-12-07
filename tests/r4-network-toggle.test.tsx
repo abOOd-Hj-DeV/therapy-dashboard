@@ -116,7 +116,7 @@ describe('DemoNetworkToggle', () => {
       render(<App />)
       const offlineText = route === '/dashboard'
         ? 'You’re offline. Some data may not be up to date.'
-        : 'أنت غير متصل. قد لا تكون بعض البيانات محدّثة.'
+        : 'أنت غير متصل بالإنترنت. قد لا تكون بعض البيانات محدّثة، وتتوقف أزرار الإرسال والحفظ حتى يعود الاتصال.'
       expect(screen.queryByText(offlineText)).not.toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: 'محاكاة عدم الاتصال' }))
       await waitFor(() => expect(screen.getAllByText(offlineText).length).toBeGreaterThan(0))

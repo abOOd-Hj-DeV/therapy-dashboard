@@ -33,7 +33,7 @@ describe('development-only client profile Figma reference', () => {
     expect(screen.getByRole('heading', { name: 'إدارة العملاء / الملفات' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'إدارة العملاء / الملف' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true')
-    for (const text of ['أحمد محمد', 'العمر 28 · ذكر', '+966 50 123 4567', 'ahmed@example.com', '8-Week Package', '15 Jan 2024', 'Today 10:00 AM']) {
+    for (const text of ['أحمد محمد', 'العمر 28 · ذكر', '+966 50 123 4567', 'ahmed@example.com', '8-Week Package', '15\u200f/01\u200f/2024', 'Today 10:00 AM']) {
       expect(screen.getByText(text)).toBeInTheDocument()
     }
     expect(panel().getByText('8')).toBeInTheDocument()

@@ -568,8 +568,8 @@ export function LiveAuthentication({
           </p>
           <p className="auth-legal">
             {activating
-              ? 'هذه البوابة للمعالجين المدعوين فقط. يبقى رمز الوصول في الذاكرة، وتحفظ علامة التبويب رمز تجديد الجلسة لتبقى مسجّل الدخول بعد إعادة تحميل الصفحة.'
-              : 'هذه البوابة للمعالجين المدعوين فقط. تسجيل الدخول عبر Google والتسجيل العام للمعالجين غير متاحين. يبقى رمز الوصول في الذاكرة، وتحفظ علامة التبويب رمز تجديد الجلسة لتبقى مسجّل الدخول بعد إعادة التحميل.'}
+              ? 'هذه البوابة للمعالجين المدعوين فقط. تبقى مسجّل الدخول في هذه النافذة حتى بعد إعادة تحميل الصفحة.'
+              : 'هذه البوابة للمعالجين المدعوين فقط. تسجيل الدخول عبر غوغل والتسجيل العام للمعالجين غير متاحين. تبقى مسجّل الدخول في هذه النافذة حتى بعد إعادة تحميل الصفحة.'}
           </p>
         </>
       )}
@@ -615,7 +615,7 @@ export function LiveAuthentication({
                     autoComplete="tel"
                     aria-label={phoneLabel}
                     aria-describedby="auth-phone-help"
-                    placeholder="09XXXXXXXX"
+                    placeholder="0912345678"
                     dir="ltr"
                     value={phone}
                     onChange={(event) => {
@@ -753,6 +753,22 @@ export function LiveAuthentication({
               >
                 {busy ? activating ? 'جارٍ التفعيل…' : 'يرجى الانتظار…' : action}
               </button>
+              {!busy && !valid && (
+                <p className="disabled-reason">
+                  {phase === 'otp'
+                    ? challengeValid
+                      ? 'يعمل الزر بعد إدخال الرمز المكوّن من ست خانات.'
+                      : 'انتهت صلاحية طلب تسجيل الدخول. ارجع وسجّل الدخول من جديد للحصول على رمز جديد.'
+                    : phase === 'login'
+                      ? 'يعمل الزر بعد إدخال كلمة المرور.'
+                      : phase === 'activate'
+                        ? 'يعمل الزر بعد إدخال رمز الدعوة المكوّن من 8 خانات وكلمة مرور مطابقة للشروط مع تأكيدها.'
+                        : 'يعمل الزر بعد إدخال الرمز المكوّن من ست خانات وكلمة مرور مطابقة للشروط مع تأكيدها.'}
+                </p>
+              )}
+              {!busy && valid && retrySeconds > 0 && !error && (
+                <p className="disabled-reason">يعمل الزر بعد {retrySeconds} ثانية.</p>
+              )}
             </form>
             {error && <p className="live-auth-feedback" role="alert">{error}</p>}
             {retrySeconds > 0 && error && <p className="live-auth-feedback" role="status">
@@ -760,7 +776,7 @@ export function LiveAuthentication({
             </p>}
             {revocationUnknown && (
               <p className="auth-notice" role="status">
-                سُجّل خروجك محلياً. تعذّر تأكيد إلغاء الجلسة على الخادم؛ سجّل الدخول واستخدم «تسجيل الخروج من جميع الأجهزة» قبل ترك جهاز مشترك.
+                سُجّل خروجك من هذا الجهاز، لكن تعذّر التأكد من إنهاء الجلسة تماماً؛ سجّل الدخول واستخدم «تسجيل الخروج من جميع الأجهزة» قبل ترك جهاز مشترك.
               </p>
             )}
             {notice && (
