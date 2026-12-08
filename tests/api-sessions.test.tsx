@@ -1276,13 +1276,12 @@ describe('patient activity surfaced to the therapist', () => {
     const state = await harness()
     render(<SessionDetails api={state.api} navigate={vi.fn()} />)
     expect(await screen.findByText('تحضير الجلسة غير متاح حالياً.')).toBeInTheDocument()
-    expect(await screen.findByText('سجل المزاج غير متاح حالياً.')).toBeInTheDocument()
     expect(await screen.findByText('سجل التمارين غير متاح حالياً.')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expectNoPatientActions(state.calls)
   })
 
-  it('shows session preparation, mood history, exercises and homework answers read-only', async () => {
+  it('shows session preparation, exercises and homework answers read-only', async () => {
     const state = await harness({
       override: (call) => {
         if (call.path === `/sessions/${sessionId}/preparation`)
@@ -1292,13 +1291,6 @@ describe('patient activity surfaced to the therapist', () => {
               answers: [{ question: 'What do you want to discuss?', answer: 'Sleep problems' }],
               updated_at: '2025-01-03T08:00:00Z',
             },
-          })
-        if (call.path === `/therapists/clients/${patientId}/mood?days=30`)
-          return json({
-            data: [
-              { score: 3, log_date: '2025-01-01', note: null, created_at: '2025-01-01T08:00:00Z' },
-              { score: 7, log_date: '2025-01-02', note: 'Better day', created_at: '2025-01-02T08:00:00Z' },
-            ],
           })
         if (call.path === `/therapists/clients/${patientId}/exercises?per_page=100&page=1`)
           return json({
@@ -1352,13 +1344,6 @@ describe('patient activity surfaced to the therapist', () => {
     render(<SessionDetails api={state.api} navigate={vi.fn()} />)
     expect(await screen.findByText('What do you want to discuss?')).toBeInTheDocument()
     expect(screen.getByText('Sleep problems')).toBeInTheDocument()
-    expect(await screen.findByText('Better day')).toBeInTheDocument()
-    const lowMood = screen.getByText('3 / 10')
-    expect(lowMood).toHaveAttribute('dir', 'ltr')
-    expect(lowMood.closest('strong')).toHaveTextContent('مكتئب · 3 / 10')
-    expect(lowMood.closest('strong')?.nextElementSibling).toHaveAttribute('dir', 'rtl')
-    expect(screen.getByText(/آخر مزاج مسجل: مرتاح ·/)).toHaveTextContent('آخر مزاج مسجل: مرتاح · 7 / 10')
-    expect(screen.getByRole('img', { name: 'منحنى المزاج لآخر 2 تسجيلات' })).toBeInTheDocument()
     expect(await screen.findByText('Breathing 4-7-8')).toBeInTheDocument()
     expect(screen.getByText(/3 د 5 ث/)).toBeInTheDocument()
     expect(screen.getByText('Felt calmer')).toBeInTheDocument()
@@ -1368,6 +1353,8 @@ describe('patient activity surfaced to the therapist', () => {
     expect(screen.queryByText('Raw worksheet text')).not.toBeInTheDocument()
     expect(screen.getByText('Unknown schema notes')).toBeInTheDocument()
     expect(await screen.findByText(/Actual patient response/)).toBeInTheDocument()
+    expect(screen.queryByText('سجل المزاج')).not.toBeInTheDocument()
+    expect(state.calls.some((call) => call.path.includes('/mood'))).toBe(false)
     expect(state.writes()).toHaveLength(0)
   })
 
@@ -1397,7 +1384,6 @@ describe('patient activity surfaced to the therapist', () => {
       override: (call) => {
         if (call.path === `/sessions/${sessionId}/preparation`) return json({ preparation: null })
         if (
-          call.path === `/therapists/clients/${patientId}/mood?days=30` ||
           call.path === `/therapists/clients/${patientId}/exercises?per_page=100&page=1`
         )
           return json({
@@ -1409,7 +1395,6 @@ describe('patient activity surfaced to the therapist', () => {
     })
     render(<SessionDetails api={state.api} navigate={vi.fn()} />)
     expect(await screen.findByText('لم يرسل المريض تحضيراً لهذه الجلسة.')).toBeInTheDocument()
-    expect(await screen.findByText('لم يسجل المريض مزاجه خلال آخر 30 يوماً.')).toBeInTheDocument()
     expect(await screen.findByText('لم ينجز المريض تمارين مستقلة بعد.')).toBeInTheDocument()
   })
 

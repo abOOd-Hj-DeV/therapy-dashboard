@@ -38,6 +38,12 @@ async function harness(
       active_enrollment: enrollment,
       subscription: { verification_status: 'verified', start_date: '2026-01-01', end_date: '2026-03-01' },
     })
+    if (path.endsWith('/mood')) return json({
+      data: [
+        { score: 3, log_date: '2026-01-01', note: null, created_at: '2026-01-01T08:00:00Z' },
+        { score: 7, log_date: '2026-01-02', note: 'Better day', created_at: '2026-01-02T18:30:00Z' },
+      ],
+    })
     if (path.endsWith('/notes')) return json({
       notes: [{ id: 'note-1', body: 'Private observation', created_at: '2026-01-03T12:00:00Z' }],
       session_reports: [{ session_id: 'session-1', session_date: '2026-01-02', summary: 'Shared report' }],
@@ -96,6 +102,20 @@ describe('client profile contract and privacy', () => {
     expect(screen.getByRole('button', { name: 'اتصال' })).toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: 'مراسلة العميل' }))
     expect(navigate).toHaveBeenCalledWith(`/chats?client=${id}`)
+  })
+  it('charts the patient mood with the feeling and the time it was logged', async () => {
+    const { api, paths } = await harness()
+    render(<ClientProfile api={api} navigate={vi.fn()} />)
+    const chart = await screen.findByRole('img', { name: 'رسم المزاج لآخر 2 تسجيلات' })
+    expect(chart.querySelectorAll('circle')).toHaveLength(2)
+    expect(chart).toHaveTextContent('سعيد 10')
+    expect(chart.querySelector('circle title')).toHaveTextContent('مكتئب · 3 / 10')
+    const items = screen.getAllByRole('listitem')
+    expect(items[0]).toHaveTextContent('مرتاح · 7 / 10')
+    expect(items[0]).toHaveTextContent('Better day')
+    expect(items[0].querySelector('time')).toHaveTextContent('9:30 م')
+    expect(screen.getByText('3 / 10')).toHaveAttribute('dir', 'ltr')
+    expect(paths).toContain(`/therapists/clients/${id}/mood`)
   })
   it('separates private notes and patient-visible reports and validates the note length', async () => {
     const { api, paths, writes } = await harness()
