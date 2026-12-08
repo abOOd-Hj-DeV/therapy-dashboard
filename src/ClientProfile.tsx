@@ -5,6 +5,7 @@ import { formatCalendarDate, formatTimestamp } from './display-date'
 import { DesignIcon, Workspace } from './Workspace'
 import { CareAvatar, MutationStatus, ResourceStatus, careDate, careInstant, useCareMutation, useCareResource, type CareClient, type CareContent, type CareSession } from './api-sessions-and-clinical-support'
 import { arabicLabel, assessmentLabels, complianceLabels, contentTypeLabels, enrollmentLabels, genderLabels, mediumLabel, sessionStatusLabel, verificationLabels } from './arabic-labels'
+import { PatientMoodHistory } from './PatientMoodHistory'
 import './visual-client-profile.css'
 
 type ClientRead = {
@@ -224,6 +225,7 @@ function ClientProfileContent({ api, navigate, patientId }: Props & { patientId:
                 )}
                 <p>مخططات التقدم والاستنتاجات الإكلينيكية غير متاحة حالياً.</p>
               </div>
+              <PatientMoodHistory api={api} patientId={patientId} timezone={timezone} />
             </div>
           )}
           {ready && tab === 'sessions' && (

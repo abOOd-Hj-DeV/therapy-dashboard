@@ -129,6 +129,68 @@
   color: #657381;
   font-size: 12px;
 }
+.patient-mood-history {
+  margin-top: 16px;
+  padding: 16px 8px 0;
+  border-top: 1px solid #eceef2;
+}
+.patient-mood-history h3 {
+  margin: 0 0 4px;
+  color: #0f172b;
+  font: 700 16px/24px 'IBM Plex Sans Arabic', sans-serif;
+}
+.patient-mood-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 12px 0;
+}
+.patient-mood-grid {
+  stroke: #eceef2;
+}
+.patient-mood-line {
+  fill: none;
+  stroke: #1d919e;
+  stroke-width: 2.5;
+}
+.patient-mood-point {
+  fill: #fff;
+  stroke: #1d919e;
+  stroke-width: 2.5;
+}
+.patient-mood-axis,
+.patient-mood-date {
+  fill: #657381;
+  font: 500 12px 'IBM Plex Sans Arabic', sans-serif;
+}
+.patient-mood-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.patient-mood-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 10px 12px;
+  background: #f7f7f7;
+  border-radius: 12px;
+  color: #0f172b;
+}
+.patient-mood-list time {
+  color: #657381;
+  font-size: 12px;
+}
+.patient-mood-list p {
+  flex-basis: 100%;
+  margin: 0;
+  color: #364153;
+  font-size: 13px;
+}
 .client-profile-session-controls {
   display: flex;
   justify-content: space-between;

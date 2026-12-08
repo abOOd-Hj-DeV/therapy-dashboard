@@ -149,14 +149,6 @@ type MoodEntry = {
   note?: string | null
   created_at: string | null
 }
-type ListRead<T> = T[] | { data?: T[] | { data?: T[] } | null } | null
-
-function listRows<T>(value: ListRead<T>): T[] {
-  if (Array.isArray(value)) return value
-  const data = value?.data
-  if (Array.isArray(data)) return data
-  return Array.isArray(data?.data) ? data.data : []
-}
 
 // The patient-activity endpoints are optional: a server that does not expose one answers 404.
 function notProvided(resource: CareResource<unknown>) {
@@ -1390,94 +1382,16 @@ function durationLabel(seconds: number | null) {
 }
 
 // The patient app's five faces are stored as these server scores.
-const moodFeelings: Record<number, string> = { 1: 'غاضب', 3: 'مكتئب', 5: 'حزين', 7: 'مرتاح', 10: 'سعيد' }
-
-function MoodText({ score }: { score: number }) {
-  const feeling = moodFeelings[score]
-  return (
-    <>
-      {feeling && `${feeling} · `}
-      <bdi dir="ltr">{`${score} / 10`}</bdi>
-    </>
-  )
-}
-
-function MoodSparkline({ entries }: { entries: MoodEntry[] }) {
-  if (entries.length < 2) return null
-  const step = 100 / (entries.length - 1)
-  // Mood scores are 1..10 on the server.
-  const points = entries
-    .map((item, index) => {
-      const score = Math.min(10, Math.max(1, item.score))
-      return `${(index * step).toFixed(2)},${(22 - ((score - 1) / 9) * 20).toFixed(2)}`
-    })
-    .join(' ')
-  return (
-    <svg
-      className="care-mood-sparkline"
-      viewBox="0 0 100 24"
-      preserveAspectRatio="none"
-      role="img"
-      aria-label={`منحنى المزاج لآخر ${entries.length} تسجيلات`}
-    >
-      <polyline points={points} fill="none" stroke="currentColor" vectorEffect="non-scaling-stroke" />
-    </svg>
-  )
-}
-
-function PatientActivity({
-  api,
-  base,
-  latestMood,
-  timezone,
-}: {
-  api: ApiClient
-  base: string
-  latestMood: MoodEntry | null
-  timezone: string
-}) {
-  const mood = useCareResource<ListRead<MoodEntry>>(api, `${base}/mood?days=30`)
+function PatientActivity({ api, base, timezone }: { api: ApiClient; base: string; timezone: string }) {
   const exercises = useCareResource<ExerciseCompletion[]>(
     api,
     `${base}/exercises?per_page=100`,
     'pages',
   )
-  const moodLoaded = mood.data != null && !mood.loading && !mood.error
   const exercisesLoaded = exercises.data != null && !exercises.loading && !exercises.error
-  const moodRows = listRows(mood.data)
   const exerciseRows = exercises.data ?? []
   return (
     <>
-      <section className="detail-card notes-card care-mood-history">
-        <h3>سجل المزاج</h3>
-        <p className="section-caption">تسجيلات المريض خلال آخر 30 يوماً، على مقياس من 1 إلى 10.</p>
-        {latestMood && (
-          <p>
-            آخر مزاج مسجل: <MoodText score={latestMood.score} /> ·{' '}
-            {formatCalendarDate(latestMood.log_date) ||
-              formatTimestamp(latestMood.created_at, timezone) ||
-              'التاريخ غير متاح'}
-          </p>
-        )}
-        <ActivityStatus resource={mood} label="سجل المزاج" />
-        <MoodSparkline entries={moodRows} />
-        {[...moodRows].reverse().map((item, index) => (
-          <div key={`${item.created_at ?? item.log_date}-${index}`} className="previous-note">
-            <span>
-              <strong>
-                <MoodText score={item.score} />
-              </strong>
-              <small dir="rtl">
-                {formatCalendarDate(item.log_date) ||
-                  formatTimestamp(item.created_at, timezone) ||
-                  'التاريخ غير متاح'}
-              </small>
-              {item.note && <p>{item.note}</p>}
-            </span>
-          </div>
-        ))}
-        {moodLoaded && !moodRows.length && <p>لم يسجل المريض مزاجه خلال آخر 30 يوماً.</p>}
-      </section>
       <section className="detail-card notes-card care-exercise-history">
         <h3>التمارين المستقلة المنجزة</h3>
         <p className="section-caption">
@@ -1636,12 +1550,7 @@ function ClinicalEditor({
       <div className="detail-content">
         {session && <SessionPreparationCard api={api} session={session} timezone={timezone} />}
         <CareContextPanel resource={careContext} timezone={timezone} />
-        <PatientActivity
-          api={api}
-          base={base}
-          latestMood={careContext.data?.mood_summary ?? null}
-          timezone={timezone}
-        />
+        <PatientActivity api={api} base={base} timezone={timezone} />
         <section className="detail-card notes-card">
           <h3>{tab === 'before' ? 'الملاحظات السابقة' : 'ملاحظة جديدة'}</h3>
           <p className="section-caption">
