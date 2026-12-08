@@ -1392,9 +1392,14 @@ function durationLabel(seconds: number | null) {
 // The patient app's five faces are stored as these server scores.
 const moodFeelings: Record<number, string> = { 1: 'غاضب', 3: 'مكتئب', 5: 'حزين', 7: 'مرتاح', 10: 'سعيد' }
 
-function moodText(score: number) {
+function MoodText({ score }: { score: number }) {
   const feeling = moodFeelings[score]
-  return feeling ? `${feeling} · ${score} / 10` : `${score} / 10`
+  return (
+    <>
+      {feeling && `${feeling} · `}
+      <bdi dir="ltr">{`${score} / 10`}</bdi>
+    </>
+  )
 }
 
 function MoodSparkline({ entries }: { entries: MoodEntry[] }) {
@@ -1448,7 +1453,7 @@ function PatientActivity({
         <p className="section-caption">تسجيلات المريض خلال آخر 30 يوماً، على مقياس من 1 إلى 10.</p>
         {latestMood && (
           <p>
-            آخر مزاج مسجل: {moodText(latestMood.score)} ·{' '}
+            آخر مزاج مسجل: <MoodText score={latestMood.score} /> ·{' '}
             {formatCalendarDate(latestMood.log_date) ||
               formatTimestamp(latestMood.created_at, timezone) ||
               'التاريخ غير متاح'}
@@ -1459,7 +1464,9 @@ function PatientActivity({
         {[...moodRows].reverse().map((item, index) => (
           <div key={`${item.created_at ?? item.log_date}-${index}`} className="previous-note">
             <span>
-              <strong>{moodText(item.score)}</strong>
+              <strong>
+                <MoodText score={item.score} />
+              </strong>
               <small dir="rtl">
                 {formatCalendarDate(item.log_date) ||
                   formatTimestamp(item.created_at, timezone) ||
