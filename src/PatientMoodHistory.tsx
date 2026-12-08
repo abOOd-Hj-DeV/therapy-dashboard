@@ -8,7 +8,7 @@ export type MoodEntry = {
   note?: string | null
   created_at: string | null
 }
-type MoodRead = { data?: MoodEntry[] | null } | MoodEntry[] | null
+type MoodRead = { data?: MoodEntry[] | { data?: MoodEntry[] | null } | null } | MoodEntry[] | null
 
 // The patient app offers five choices stored on the server's 1..10 scale.
 const moodFeelings: Record<number, string> = { 1: 'غاضب', 3: 'مكتئب', 5: 'حزين', 7: 'مرتاح', 10: 'سعيد' }
@@ -99,8 +99,10 @@ export function MoodChart({ entries, timezone }: { entries: MoodEntry[]; timezon
 }
 
 function moodRows(value: MoodRead): MoodEntry[] {
-  const rows = Array.isArray(value) ? value : value?.data
-  return Array.isArray(rows) ? rows : []
+  if (Array.isArray(value)) return value
+  const rows = value?.data
+  if (Array.isArray(rows)) return rows
+  return Array.isArray(rows?.data) ? rows.data : []
 }
 
 export function PatientMoodHistory({ api, patientId, timezone }: { api: ApiClient; patientId: string; timezone: string }) {
