@@ -24,16 +24,45 @@ type Challenge = LoginChallenge & { phone: string }
 type Operation = { controller: AbortController }
 type AuthResponse = ApiSession | LoginChallenge
 
-function phoneCountries(language: 'ar' | 'en') {
-  const regionNames = new Intl.DisplayNames([language], { type: 'region' })
-  return getCountries().map((code) => ({
+const preferredCountries: CountryCode[] = [
+  'SY', 'LB', 'JO', 'PS', 'IQ', 'SA', 'AE', 'QA', 'KW', 'BH', 'OM', 'YE', 'EG', 'SD', 'LY', 'TN', 'DZ', 'MA',
+  'TR', 'DE', 'GB', 'US', 'CA', 'FR', 'SE', 'NL',
+]
+const timezoneCountries: Record<string, CountryCode> = {
+  'Asia/Damascus': 'SY', 'Asia/Beirut': 'LB', 'Asia/Amman': 'JO', 'Asia/Gaza': 'PS', 'Asia/Hebron': 'PS',
+  'Asia/Baghdad': 'IQ', 'Asia/Riyadh': 'SA', 'Asia/Dubai': 'AE', 'Asia/Qatar': 'QA', 'Asia/Kuwait': 'KW',
+  'Asia/Bahrain': 'BH', 'Asia/Muscat': 'OM', 'Asia/Aden': 'YE', 'Africa/Cairo': 'EG', 'Africa/Khartoum': 'SD',
+  'Africa/Tripoli': 'LY', 'Africa/Tunis': 'TN', 'Africa/Algiers': 'DZ', 'Africa/Casablanca': 'MA',
+  'Europe/Istanbul': 'TR', 'Europe/Berlin': 'DE', 'Europe/London': 'GB', 'Europe/Paris': 'FR',
+  'Europe/Stockholm': 'SE', 'Europe/Amsterdam': 'NL', 'Europe/Vienna': 'AT', 'Europe/Brussels': 'BE',
+  'Europe/Copenhagen': 'DK', 'Europe/Oslo': 'NO', 'Europe/Zurich': 'CH', 'America/New_York': 'US',
+  'America/Chicago': 'US', 'America/Denver': 'US', 'America/Los_Angeles': 'US', 'America/Toronto': 'CA',
+  'America/Vancouver': 'CA',
+}
+
+function phoneCountries() {
+  const regionNames = new Intl.DisplayNames(['ar'], { type: 'region' })
+  const all = getCountries().map((code) => ({
     code,
     name: regionNames.of(code) ?? code,
     dial: getCountryCallingCode(code),
   }))
-  .sort((a, b) => a.name.localeCompare(b.name, language))
+  const rank = (code: CountryCode) => {
+    const index = preferredCountries.indexOf(code)
+    return index < 0 ? preferredCountries.length : index
+  }
+  return all.sort((a, b) => rank(a.code) - rank(b.code) || a.name.localeCompare(b.name, 'ar'))
 }
-const countries = { ar: phoneCountries('ar'), en: phoneCountries('en') }
+const countries = phoneCountries()
+
+/** The country of the browser's timezone, or Syria when it is not one we map. */
+function deviceCountry(): CountryCode {
+  try {
+    return timezoneCountries[Intl.DateTimeFormat().resolvedOptions().timeZone] ?? 'SY'
+  } catch {
+    return 'SY'
+  }
+}
 const invalidPhoneMessage = 'أدخل رقم واتساب صالحاً.'
 const rejectedCredentials = 'بيانات تسجيل الدخول غير صحيحة.'
 const resetRequestNotice = 'إذا كان الرقم مؤهلاً، قد يصلك رمز الاستعادة على واتساب.'
@@ -103,7 +132,7 @@ export function LiveAuthentication({
   const phoneLabel = activating ? 'رقم واتساب' : 'رقم واتساب'
   const passwordLabel = phase === 'login' ? 'كلمة المرور' : 'كلمة المرور الجديدة'
   const [phone, setPhone] = useState('')
-  const [region, setRegion] = useState<CountryCode>('SY')
+  const [region, setRegion] = useState<CountryCode>(deviceCountry)
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
   const [activationCode, setActivationCode] = useState('')
@@ -600,7 +629,7 @@ export function LiveAuthentication({
                     editField('whatsapp_number')
                     setRegion(event.target.value as CountryCode)
                   }}>
-                    {countries[activating ? 'ar' : 'en'].map(({ code, name, dial }) => (
+                    {countries.map(({ code, name, dial }) => (
                       <option key={code} value={code}>{name} (+{dial})</option>
                     ))}
                   </select>

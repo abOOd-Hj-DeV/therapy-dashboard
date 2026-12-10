@@ -130,6 +130,15 @@ describe('live authentication public API integration', () => {
     },
   )
 
+  it('names countries in Arabic with Syria and the region first', () => {
+    setup()
+    const options = Array.from(screen.getByLabelText<HTMLSelectElement>('الدولة أو المنطقة').options)
+    expect(options[0]).toHaveTextContent('سوريا (+963)')
+    expect(options.slice(0, 3).map((option) => option.value)).toEqual(['SY', 'LB', 'JO'])
+    expect(options.find((option) => option.value === 'DE')).toHaveTextContent('ألمانيا (+49)')
+    expect(options.every((option) => !/[A-Za-z]/.test(option.textContent ?? ''))).toBe(true)
+  })
+
   it('uses the selected country for a local forgot-password number and clears inline phone_invalid', async () => {
     const { transport } = setup('forgot-password')
     transport.mockResolvedValue(json({ code: 'phone_invalid', errors: { whatsapp_number: ['raw'] } }, 422))
