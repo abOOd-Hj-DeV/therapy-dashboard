@@ -19,7 +19,37 @@ import { HomeworkWizard } from './HomeworkWizard'
 import { CarePlanInsertion } from './CarePlanInsertion'
 import { RedFlags } from './RedFlags'
 import { SwitchRequests } from './SwitchRequests'
+import { NotFound } from './NotFound'
 import { hasKnownTherapistLifecycle, therapistLifecycle, therapistProfilePath, type TherapistProfileResponse } from './therapist-profile-review'
+
+const KNOWN_PATHS = new Set([
+  '/',
+  '/login',
+  '/signup',
+  '/activate',
+  '/verify',
+  '/forgot-password',
+  '/reset-password',
+  '/dashboard',
+  '/dashboard/',
+  '/chats',
+  '/messages',
+  '/sessions',
+  '/sessions/upcoming',
+  '/profile',
+  '/profile/settings',
+  '/profile/help',
+  '/profile/approval',
+  '/profile/documents',
+  '/wallet',
+  '/homework',
+  '/homework/create',
+  '/homework/insert',
+  '/red-flags',
+  '/switch-requests',
+  '/clients',
+  '/clients/profile',
+])
 
 export function App() {
   const user = useApiUser(api)
@@ -89,6 +119,8 @@ export function App() {
     '/reset-password',
   ].includes(path)
   if (restoring) return <AuthCardShell arabic title="سكينة"><p role="status">جارٍ استعادة جلستك…</p></AuthCardShell>
+  if (!KNOWN_PATHS.has(path))
+    return <NotFound homeHref={user ? '/dashboard' : '/login'} navigate={navigate} />
   if (client && user && protectedPage && !keepsProfileDraft && (!approved || finishingDraft || path === '/profile/documents')) {
     if (review && lifecycle && (!approval.error || draftSession === client.getSessionKey() || !lastApproved)) {
       return (
