@@ -5,6 +5,7 @@ interface NotFoundProps {
 
 export function NotFound({ homeHref, navigate }: NotFoundProps) {
   function goHome(e: React.MouseEvent<HTMLAnchorElement>) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
     e.preventDefault()
     navigate(homeHref)
   }
