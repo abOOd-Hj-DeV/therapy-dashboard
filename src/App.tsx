@@ -119,7 +119,8 @@ export function App() {
     '/reset-password',
   ].includes(path)
   if (restoring) return <AuthCardShell arabic title="سكينة"><p role="status">جارٍ استعادة جلستك…</p></AuthCardShell>
-  if (!KNOWN_PATHS.has(path))
+  const normalizedPath = path.length > 1 ? path.replace(/\/+$/, '') : path
+  if (!KNOWN_PATHS.has(normalizedPath))
     return <NotFound homeHref={user ? '/dashboard' : '/login'} navigate={navigate} />
   if (client && user && protectedPage && !keepsProfileDraft && (!approved || finishingDraft || path === '/profile/documents')) {
     if (review && lifecycle && (!approval.error || draftSession === client.getSessionKey() || !lastApproved)) {
